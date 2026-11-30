@@ -787,4 +787,155 @@ class ExampleRobolectricTest {
       checkUpdatesBounds.top > resumeBounds.bottom,
     )
   }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `bottom bar sublabels with descenders render unclipped inside panel bounds on standard and short tv heights`() {
+    val offsetX = mutableFloatStateOf(0f)
+    val offsetY = mutableFloatStateOf(0f)
+    val plasma =
+      PlasmaShieldState(
+        initialColors =
+          PlasmaColors(
+            primaryTextColor = SoftFrostText,
+            secondaryTextColor = MutedSlateText,
+            primaryAccent = AuroraCyan,
+            secondaryAccent = SeafoamTeal,
+          ),
+        offsetXDpFloatState = offsetX,
+        offsetYDpFloatState = offsetY,
+        pulseState = mutableFloatStateOf(1f),
+      )
+    val snapshot =
+      WeatherSnapshot(
+        locationName = "Seattle, WA",
+        latitude = 47.6062,
+        longitude = -122.3321,
+        currentTemp = 54,
+        feelsLikeTemp = 51,
+        todayHighTemp = 58,
+        todayLowTemp = 44,
+        currentCondition = WeatherCondition.RAINY,
+        tempUnit = TemperatureUnit.FAHRENHEIT,
+        windSpeed = 12,
+        windGusts = 24,
+        windUnitLabel = "mph",
+        humidityPercent = 76,
+        hourlySlots =
+          (0 until 12).map { idx ->
+            HourlySlot(idx, 0, 50 + idx, WeatherCondition.RAINY, 20, isDay = true, isNow = idx == 0)
+          },
+        next12Hours =
+          (0 until 12).map { idx ->
+            HourlyMetricSlot(
+              hour24 = idx,
+              minute = 0,
+              precipProbability = 20, // maps to "Slight"
+              windSpeed = 12,
+              windGusts = 24,
+              windDirectionDeg = 225, // maps to "mph SW"
+              usAqi = 32,
+            )
+          },
+        dailyForecasts =
+          listOf("Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon").map { day ->
+            DailyForecast(day, WeatherCondition.RAINY, 58, 44, 20)
+          },
+        alerts = emptyList(),
+        sunriseHour24 = 7,
+        sunriseMinute = 10,
+        sunsetHour24 = 16,
+        sunsetMinute = 35,
+        fetchedAtEpochMs = 1_000_000L,
+      )
+
+    val viewportHeightState = androidx.compose.runtime.mutableStateOf(540.dp)
+    val settingsState =
+      androidx.compose.runtime.mutableStateOf(
+        UserSettings(
+          show7DayForecast = true,
+          showBottomBarTemp24h = false,
+          showBottomBarPrecipitation = true,
+          showBottomBarWind = false,
+          showBottomBarAirQuality = false,
+          showSevereWeatherAlerts = false,
+        )
+      )
+
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(960.dp, viewportHeightState.value)) {
+          ScreensaverWeatherCanvas(
+            snapshot = snapshot,
+            settings = settingsState.value,
+            clockDisplay = ClockDisplay("5:12 PM", "Thu, Nov 26"),
+            plasma = plasma,
+            forceTvWide = true,
+            onUpdateDriftBounds = { _, _ -> },
+          )
+        }
+      }
+    }
+
+    fun verifySubLabelUnclipped(expectedText: String) {
+      composeTestRule.mainClock.advanceTimeByFrame()
+      composeTestRule.waitForIdle()
+      val panelBounds =
+        composeTestRule
+          .onNode(androidx.compose.ui.test.hasTestTag("hourly_forecast_section"))
+          .fetchSemanticsNode()
+          .boundsInRoot
+      val subLabelNode =
+        composeTestRule
+          .onAllNodes(androidx.compose.ui.test.hasText(expectedText))
+          .get(0)
+          .fetchSemanticsNode()
+      val subBounds = subLabelNode.boundsInRoot
+
+      val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+      subLabelNode.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(layouts)
+      assertEquals(1, layouts.size)
+      val layout = layouts.first()
+      val fontSizePx =
+        with(composeTestRule.density) { layout.layoutInput.style.fontSize.toPx() }
+      assertFalse(
+        "Expected $expectedText to have no vertical overflow (size=${layout.size}, lineBottom=${layout.getLineBottom(0)}, constraints=${layout.layoutInput.constraints})",
+        layout.didOverflowHeight,
+      )
+      assertFalse("Expected $expectedText not to be ellipsized", layout.isLineEllipsized(0))
+      assertEquals(1, layout.lineCount)
+      assertTrue(
+        "Expected layout height (${layout.size.height}px) to contain full lineBottom (${layout.getLineBottom(0)}px) for $expectedText",
+        layout.size.height >= layout.getLineBottom(0) - 0.5f,
+      )
+      assertTrue(
+        "Expected parent maxHeight (${layout.layoutInput.constraints.maxHeight}px) >= layout height (${layout.size.height}px) for $expectedText",
+        layout.layoutInput.constraints.maxHeight >= layout.size.height,
+      )
+      assertTrue(
+        "Expected generous line box height (${layout.size.height}px) above fontSize (${fontSizePx}px) for $expectedText descenders",
+        layout.size.height >= fontSizePx + 4f,
+      )
+      assertTrue(
+        "Expected $expectedText bottom (${subBounds.bottom}) cleanly inside panel bottom (${panelBounds.bottom})",
+        subBounds.bottom <= panelBounds.bottom - 8f,
+      )
+    }
+
+    // Standard 540dp TV height: Precipitation ("Slight") and Wind ("mph SW")
+    verifySubLabelUnclipped("Slight")
+    settingsState.value =
+      settingsState.value.copy(showBottomBarPrecipitation = false, showBottomBarWind = true)
+    verifySubLabelUnclipped("mph SW")
+
+    // Short 440dp TV height: Wind ("mph SW") and Precipitation ("Slight")
+    viewportHeightState.value = 440.dp
+    verifySubLabelUnclipped("mph SW")
+    settingsState.value =
+      settingsState.value.copy(showBottomBarPrecipitation = true, showBottomBarWind = false)
+    verifySubLabelUnclipped("Slight")
+  }
 }

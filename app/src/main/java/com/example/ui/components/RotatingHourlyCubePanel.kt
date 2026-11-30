@@ -52,6 +52,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -414,23 +416,31 @@ private fun CubeFacePanelContent(
   val valueLabels = remember(formattedCards) { formattedCards.map { it.valueLabel } }
   val subLabels = remember(formattedCards) { formattedCards.map { it.subLabel } }
 
+  val unclippedLineHeightStyle =
+    LineHeightStyle(
+      alignment = LineHeightStyle.Alignment.Center,
+      trim = LineHeightStyle.Trim.None,
+    )
   val baseTimeStyle =
     MaterialTheme.typography.labelLarge.copy(
       fontSize = if (cardCompact) 16.sp else 18.sp,
-      lineHeight = if (cardCompact) 18.sp else 20.sp,
+      lineHeight = if (cardCompact) 21.sp else 24.sp,
+      lineHeightStyle = unclippedLineHeightStyle,
     )
   val baseValueStyle =
     MaterialTheme.typography.headlineMedium.copy(
       fontFamily = SpaceGroteskFontFamily,
       fontSize = if (cardCompact) 22.sp else 33.sp,
-      lineHeight = if (cardCompact) 24.sp else 35.sp,
+      lineHeight = if (cardCompact) 27.sp else 39.sp,
       letterSpacing = (-0.5).sp,
+      lineHeightStyle = unclippedLineHeightStyle,
     )
   val baseSubStyle =
     MaterialTheme.typography.labelSmall.copy(
       fontSize = if (cardCompact) 13.sp else 15.sp,
-      lineHeight = if (cardCompact) 15.sp else 17.sp,
+      lineHeight = if (cardCompact) 19.sp else 22.sp,
       letterSpacing = (-0.2).sp,
+      lineHeightStyle = unclippedLineHeightStyle,
     )
 
   Box(
@@ -440,8 +450,10 @@ private fun CubeFacePanelContent(
       modifier =
         Modifier.then(if (expandHeight) Modifier.fillMaxSize() else Modifier)
           .padding(
-            horizontal = 8.dp,
-            vertical = if (cardCompact) 6.dp else 8.dp,
+            start = 8.dp,
+            end = 8.dp,
+            top = if (cardCompact) 4.dp else 8.dp,
+            bottom = if (cardCompact) 6.dp else 10.dp,
           ),
       verticalArrangement = Arrangement.spacedBy(if (isShortHeight) 4.dp else 6.dp),
     ) {
@@ -452,8 +464,9 @@ private fun CubeFacePanelContent(
           text = face.title,
           style =
             MaterialTheme.typography.labelSmall.copy(
-              fontSize = 18.sp,
-              lineHeight = 20.sp,
+              fontSize = if (cardCompact) 15.sp else 18.sp,
+              lineHeight = if (cardCompact) 20.sp else 24.sp,
+              lineHeightStyle = unclippedLineHeightStyle,
             ),
           color = plasma.primaryTextColor,
           minFontSize = 12.sp,
@@ -519,37 +532,108 @@ private fun CubeFacePanelContent(
             minFontSize = 8.5.sp,
           )
 
-        val uniformTimeStyle =
+        val rawTimeStyle =
           baseTimeStyle.copy(
             fontSize = uniformTimeSize,
-            lineHeight = (uniformTimeSize.value + 2f).sp,
+            lineHeight = maxOf(uniformTimeSize.value * 1.32f, uniformTimeSize.value + 5f).sp,
           )
-        val uniformValueStyle =
+        val rawValueStyle =
           baseValueStyle.copy(
             fontSize = uniformValueSize,
-            lineHeight = (uniformValueSize.value + 2f).sp,
+            lineHeight = maxOf(uniformValueSize.value * 1.18f, uniformValueSize.value + 5f).sp,
           )
-        val uniformSubStyle =
+        val rawSubStyle =
           baseSubStyle.copy(
             fontSize = uniformSubSize,
-            lineHeight = (uniformSubSize.value + 2f).sp,
+            lineHeight = maxOf(uniformSubSize.value * 1.42f, uniformSubSize.value + 6f).sp,
           )
+
+        val textMeasurer = rememberTextMeasurer()
+        fun measureMaxLineHeightPx(labels: List<String>, style: TextStyle): Int {
+          val maxMeasured =
+            labels.maxOfOrNull { label ->
+              textMeasurer.measure(
+                text = label,
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+              ).size.height
+            } ?: 0
+          val lineHeightPx = with(density) { style.lineHeight.roundToPx() }
+          return maxOf(maxMeasured, lineHeightPx)
+        }
+
+        val cardVertPadDp = if (isShortHeight) 8.dp else 10.dp
+        val spacingBudgetDp = if (isShortHeight) 6.dp else 10.dp
+        val minGlyphDp = 18.dp
+        val rawTextHeightPx =
+          remember(timeLabels, valueLabels, subLabels, rawTimeStyle, rawValueStyle, rawSubStyle, density) {
+            measureMaxLineHeightPx(timeLabels, rawTimeStyle) +
+              measureMaxLineHeightPx(valueLabels, rawValueStyle) +
+              measureMaxLineHeightPx(subLabels, rawSubStyle)
+          }
+
+        val verticalTextScale =
+          if (expandHeight && !useTwoRows && constraints.hasBoundedHeight && rawTextHeightPx > 0) {
+            val availableHeightPx = constraints.maxHeight
+            val nonTextReservePx = with(density) { (cardVertPadDp + spacingBudgetDp + minGlyphDp).roundToPx() }
+            val maxTextBudgetPx = (availableHeightPx - nonTextReservePx).coerceAtLeast(1)
+            if (rawTextHeightPx > maxTextBudgetPx) {
+              (maxTextBudgetPx.toFloat() / rawTextHeightPx.toFloat()).coerceIn(0.62f, 1f)
+            } else {
+              1f
+            }
+          } else {
+            1f
+          }
+
+        val uniformTimeStyle =
+          if (verticalTextScale < 1f) {
+            val scaledSp = (uniformTimeSize.value * verticalTextScale).coerceAtLeast(9.5f)
+            rawTimeStyle.copy(
+              fontSize = scaledSp.sp,
+              lineHeight = maxOf(scaledSp * 1.32f, scaledSp + 4f).sp,
+            )
+          } else {
+            rawTimeStyle
+          }
+        val uniformValueStyle =
+          if (verticalTextScale < 1f) {
+            val scaledSp = (uniformValueSize.value * verticalTextScale).coerceAtLeast(13f)
+            rawValueStyle.copy(
+              fontSize = scaledSp.sp,
+              lineHeight = maxOf(scaledSp * 1.18f, scaledSp + 4f).sp,
+            )
+          } else {
+            rawValueStyle
+          }
+        val uniformSubStyle =
+          if (verticalTextScale < 1f) {
+            val scaledSp = (uniformSubSize.value * verticalTextScale).coerceAtLeast(8.5f)
+            rawSubStyle.copy(
+              fontSize = scaledSp.sp,
+              lineHeight = maxOf(scaledSp * 1.42f, scaledSp + 5f).sp,
+            )
+          } else {
+            rawSubStyle
+          }
+
+        val actualTextHeightDp =
+          remember(timeLabels, valueLabels, subLabels, uniformTimeStyle, uniformValueStyle, uniformSubStyle, density) {
+            val totalPx =
+              measureMaxLineHeightPx(timeLabels, uniformTimeStyle) +
+                measureMaxLineHeightPx(valueLabels, uniformValueStyle) +
+                measureMaxLineHeightPx(subLabels, uniformSubStyle)
+            with(density) { totalPx.toDp() }
+          }
 
         val cardInnerWidthDp = with(density) { cardInnerWidthPx.toDp() }
         val widthBasedGlyphDp = (cardInnerWidthDp - 2.dp).coerceAtLeast(18.dp)
         val glyphSize =
           if (expandHeight && !useTwoRows && constraints.hasBoundedHeight) {
             val availableHeightDp = with(density) { constraints.maxHeight.toDp() }
-            val cardVertPadDp = if (isShortHeight) 6.dp else 8.dp
-            val textBudgetDp =
-              with(density) {
-                uniformTimeStyle.lineHeight.toDp() +
-                  uniformValueStyle.lineHeight.toDp() +
-                  uniformSubStyle.lineHeight.toDp()
-              }
-            val spacingBudgetDp = 8.dp
             val heightBasedGlyphDp =
-              (availableHeightDp - cardVertPadDp - textBudgetDp - spacingBudgetDp).coerceAtLeast(18.dp)
+              (availableHeightDp - cardVertPadDp - actualTextHeightDp - spacingBudgetDp).coerceAtLeast(0.dp)
             minOf(widthBasedGlyphDp, heightBasedGlyphDp)
           } else {
             widthBasedGlyphDp.coerceAtMost(if (useTwoRows) 34.dp else 44.dp)
@@ -666,7 +750,12 @@ private fun CubeSlotCard(
     Column(
       modifier =
         Modifier.then(if (fillVertical) Modifier.fillMaxSize() else Modifier)
-          .padding(horizontal = 1.dp, vertical = if (isCompact) 3.dp else 4.dp),
+          .padding(
+            start = 1.dp,
+            end = 1.dp,
+            top = if (isCompact) 3.dp else 4.dp,
+            bottom = if (isCompact) 5.dp else 6.dp,
+          ),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement =
         if (fillVertical) Arrangement.SpaceBetween
@@ -681,42 +770,44 @@ private fun CubeSlotCard(
         overflow = TextOverflow.Ellipsis,
       )
 
-      when (face) {
-        HourlyCubeFace.FORECAST_24H -> {
-          if (forecastSlot != null) {
-            WeatherGlyph(
-              condition = forecastSlot.condition,
+      if (glyphSize >= 4.dp) {
+        when (face) {
+          HourlyCubeFace.FORECAST_24H -> {
+            if (forecastSlot != null) {
+              WeatherGlyph(
+                condition = forecastSlot.condition,
+                plasmaAccent = plasma.primaryAccent,
+                size = glyphSize,
+                animated = false,
+              )
+            }
+          }
+
+          HourlyCubeFace.PRECIPITATION_12H -> {
+            PrecipitationGlyph(
+              precipProbability = metricSlot?.precipProbability ?: 0,
               plasmaAccent = plasma.primaryAccent,
               size = glyphSize,
-              animated = false,
             )
           }
-        }
 
-        HourlyCubeFace.PRECIPITATION_12H -> {
-          PrecipitationGlyph(
-            precipProbability = metricSlot?.precipProbability ?: 0,
-            plasmaAccent = plasma.primaryAccent,
-            size = glyphSize,
-          )
-        }
+          HourlyCubeFace.WIND_12H -> {
+            WindCompassGlyph(
+              windSpeed = metricSlot?.windSpeed ?: 0,
+              windDirectionDeg = metricSlot?.windDirectionDeg ?: 0,
+              windUnitLabel = windUnitLabel,
+              plasmaAccent = plasma.primaryAccent,
+              size = glyphSize,
+            )
+          }
 
-        HourlyCubeFace.WIND_12H -> {
-          WindCompassGlyph(
-            windSpeed = metricSlot?.windSpeed ?: 0,
-            windDirectionDeg = metricSlot?.windDirectionDeg ?: 0,
-            windUnitLabel = windUnitLabel,
-            plasmaAccent = plasma.primaryAccent,
-            size = glyphSize,
-          )
-        }
-
-        HourlyCubeFace.AIR_QUALITY_12H -> {
-          AqiRingGlyph(
-            usAqi = metricSlot?.usAqi,
-            plasmaAccent = plasma.primaryAccent,
-            size = glyphSize,
-          )
+          HourlyCubeFace.AIR_QUALITY_12H -> {
+            AqiRingGlyph(
+              usAqi = metricSlot?.usAqi,
+              plasmaAccent = plasma.primaryAccent,
+              size = glyphSize,
+            )
+          }
         }
       }
 
