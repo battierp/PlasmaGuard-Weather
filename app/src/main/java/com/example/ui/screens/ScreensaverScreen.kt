@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -44,7 +43,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -130,9 +128,8 @@ import com.example.ui.ScreensaverViewModel
 import com.example.ui.WeatherUiState
 import com.example.ui.components.FrameDeltaSmoother
 import com.example.ui.components.PlasmaShieldState
+import com.example.ui.components.RotatingHeroDetailsCube
 import com.example.ui.components.RotatingHourlyCubePanel
-import com.example.ui.components.SunriseSunGlyph
-import com.example.ui.components.SunsetMoonGlyph
 import com.example.ui.components.WeatherGlyph
 import com.example.ui.components.rememberPlasmaShieldState
 import com.example.ui.components.resolveEnabledBottomBarFaces
@@ -1260,7 +1257,10 @@ internal fun ScreensaverWeatherCanvas(
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
                   Box(
-                    modifier = Modifier.weight(0.90f).padding(start = 2.dp, end = 10.dp),
+                    modifier =
+                      Modifier.weight(0.90f)
+                        .then(if (isShortLandscape) Modifier else Modifier.fillMaxHeight())
+                        .padding(start = 2.dp, end = 10.dp),
                     contentAlignment = Alignment.Center,
                   ) {
                     HeroWeatherCluster(
@@ -1270,6 +1270,8 @@ internal fun ScreensaverWeatherCanvas(
                       plasma = plasma,
                       isCompact = isShortLandscape,
                       scaleMode = HeroScaleMode.STANDARD,
+                      modifier =
+                        if (isShortLandscape) Modifier.fillMaxWidth() else Modifier.fillMaxSize(),
                     )
                   }
 
@@ -1320,7 +1322,8 @@ internal fun ScreensaverWeatherCanvas(
                       use24Hour = settings.use24HourClock,
                       plasma = plasma,
                       isCompact = isShortLandscape,
-                      scaleMode = HeroScaleMode.STANDARD,
+                      scaleMode = HeroScaleMode.EXPANDED_WITH_PANEL,
+                      modifier = Modifier.fillMaxWidth(),
                     )
                   }
 
@@ -1349,6 +1352,7 @@ internal fun ScreensaverWeatherCanvas(
                     plasma = plasma,
                     isCompact = isShortLandscape,
                     scaleMode = HeroScaleMode.WIDE_CENTERED,
+                    modifier = Modifier.fillMaxSize(),
                   )
                 }
 
@@ -1386,7 +1390,7 @@ internal fun ScreensaverWeatherCanvas(
                       plasma = plasma,
                       isCompact = true,
                       scaleMode = HeroScaleMode.STANDARD,
-                      modifier = Modifier.fillMaxWidth(),
+                      modifier = Modifier.fillMaxSize(),
                     )
                   }
 
@@ -1425,7 +1429,7 @@ internal fun ScreensaverWeatherCanvas(
                     use24Hour = settings.use24HourClock,
                     plasma = plasma,
                     isCompact = true,
-                    scaleMode = HeroScaleMode.STANDARD,
+                    scaleMode = HeroScaleMode.EXPANDED_WITH_PANEL,
                     modifier = Modifier.fillMaxWidth(),
                   )
 
@@ -1458,7 +1462,7 @@ internal fun ScreensaverWeatherCanvas(
                       plasma = plasma,
                       isCompact = true,
                       scaleMode = HeroScaleMode.WIDE_CENTERED,
-                      modifier = Modifier.fillMaxWidth(),
+                      modifier = Modifier.fillMaxSize(),
                     )
                   }
 
@@ -1739,10 +1743,12 @@ private fun HeroWeatherCluster(
   val factor =
     when (scaleMode) {
       HeroScaleMode.STANDARD -> 1f
-      HeroScaleMode.EXPANDED_WITH_PANEL -> if (isCompact) 1.10f else 1.15f
-      HeroScaleMode.WIDE_CENTERED -> 1f
-      HeroScaleMode.FULL_MAX -> if (isCompact) 1.10f else 1.24f
+      HeroScaleMode.EXPANDED_WITH_PANEL -> if (isCompact) 1.06f else 1.12f
+      HeroScaleMode.WIDE_CENTERED -> if (isCompact) 1.12f else 1.24f
+      HeroScaleMode.FULL_MAX -> if (isCompact) 1.14f else 1.36f
     }
+  val wideSpread =
+    (scaleMode == HeroScaleMode.WIDE_CENTERED || scaleMode == HeroScaleMode.FULL_MAX) && !isCompact
   Layout(
     content = {
       HeroWeatherClusterContent(
@@ -1752,6 +1758,7 @@ private fun HeroWeatherCluster(
         plasma = plasma,
         isCompact = isCompact,
         scaleFactor = factor,
+        wideSpread = wideSpread,
         tightWrap = tightWrap,
       )
     },
@@ -1767,19 +1774,21 @@ private fun HeroWeatherCluster(
     val rawW = placeable.width.coerceAtLeast(1)
     val rawH = placeable.height.coerceAtLeast(1)
 
+    val allowExpandToFill = !tightWrap && constraints.hasBoundedWidth && constraints.hasBoundedHeight
     val fitWidthScale =
-      if (constraints.hasBoundedWidth && rawW > constraints.maxWidth) {
+      if (allowExpandToFill || (constraints.hasBoundedWidth && rawW > constraints.maxWidth)) {
         constraints.maxWidth.toFloat() / rawW.toFloat()
       } else {
         1f
       }
     val fitHeightScale =
-      if (constraints.hasBoundedHeight && rawH > constraints.maxHeight) {
+      if (allowExpandToFill || (constraints.hasBoundedHeight && rawH > constraints.maxHeight)) {
         constraints.maxHeight.toFloat() / rawH.toFloat()
       } else {
         1f
       }
-    val fitScale = minOf(fitWidthScale, fitHeightScale).coerceIn(0.40f, 1f)
+    val maxScale = if (allowExpandToFill) 1.30f else 1f
+    val fitScale = minOf(fitWidthScale, fitHeightScale).coerceIn(0.40f, maxScale)
 
     val maxOutW = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
     val maxOutH = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
@@ -1810,27 +1819,32 @@ private fun HeroWeatherClusterContent(
   plasma: PlasmaShieldState,
   isCompact: Boolean,
   scaleFactor: Float,
+  wideSpread: Boolean = false,
   tightWrap: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
-  val citySp = ((if (isCompact) 24f else 34f) * scaleFactor).sp
-  val cityMinSp = ((if (isCompact) 17f else 22f) * scaleFactor).sp
-  val dateSp = ((if (isCompact) 19f else 26f) * scaleFactor).sp
-  val dateMinSp = ((if (isCompact) 14f else 18f) * scaleFactor).sp
-  val condSp = ((if (isCompact) 19f else 26f) * scaleFactor).sp
-  val condMinSp = ((if (isCompact) 13f else 18f) * scaleFactor).sp
-  val tempSp = ((if (isCompact) 50f else 86f) * scaleFactor).sp
-  val unitSp = ((if (isCompact) 24f else 34f) * scaleFactor).sp
-  val feelsSp = ((if (isCompact) 16f else 21f) * scaleFactor).sp
-  val detailsSp = ((if (isCompact) 17f else 22f) * scaleFactor).sp
-  val detailsMinSp = ((if (isCompact) 12f else 15f) * scaleFactor).sp
-  val locIconDp = ((if (isCompact) 18f else 27f) * scaleFactor).dp
-  val detailIconDp = ((if (isCompact) 15f else 20f) * scaleFactor).dp
+  val citySp = ((if (isCompact) 27f else 38f) * scaleFactor).sp
+  val cityMinSp = ((if (isCompact) 18f else 24f) * scaleFactor).sp
+  val dateSp = ((if (isCompact) 21f else 29f) * scaleFactor).sp
+  val dateMinSp = ((if (isCompact) 15f else 19f) * scaleFactor).sp
+  val condSp = ((if (isCompact) 21f else 28f) * scaleFactor).sp
+  val condMinSp = ((if (isCompact) 14f else 18f) * scaleFactor).sp
+  val tempSp = ((if (isCompact) 60f else 104f) * scaleFactor).sp
+  val unitSp = ((if (isCompact) 28f else 40f) * scaleFactor).sp
+  val feelsSp = ((if (isCompact) 18f else 24f) * scaleFactor).sp
+  val detailsSp = ((if (isCompact) 19f else 25f) * scaleFactor).sp
+  val detailsMinSp = ((if (isCompact) 13f else 16f) * scaleFactor).sp
+  val locIconDp = ((if (isCompact) 21f else 30f) * scaleFactor).dp
+  val detailIconDp = ((if (isCompact) 17f else 23f) * scaleFactor).dp
+  val sectionGapDp = (if (isCompact) 3f else 5f * scaleFactor).dp
+  val middleRowGapDp = ((if (isCompact) 14f else if (wideSpread) 28f else 20f) * scaleFactor).dp
+  val condMaxWidthDp = ((if (isCompact) 144f else if (wideSpread) 196f else 172f) * scaleFactor).dp
+  val detailItemGapDp = ((if (isCompact) 16f else if (wideSpread) 26f else 20f) * scaleFactor).dp
 
   Column(
     modifier = modifier,
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy((if (isCompact) 1f else 2f * scaleFactor).dp),
+    verticalArrangement = Arrangement.spacedBy(sectionGapDp),
   ) {
     // Location alone on top line | Day/Date + Clock below with matching fonts
     Column(
@@ -1853,7 +1867,7 @@ private fun HeroWeatherClusterContent(
           style =
             MaterialTheme.typography.titleLarge.copy(
               fontSize = citySp,
-              lineHeight = (citySp.value + 3f).sp,
+              lineHeight = (citySp.value + 5f).sp,
             ),
           color = plasma.primaryTextColor,
           minFontSize = cityMinSp,
@@ -1864,7 +1878,7 @@ private fun HeroWeatherClusterContent(
       val dateTimeStyle =
         MaterialTheme.typography.titleMedium.copy(
           fontSize = dateSp,
-          lineHeight = (dateSp.value + 3f).sp,
+          lineHeight = (dateSp.value + 5f).sp,
         )
 
       val dateAndTimeText =
@@ -1898,7 +1912,7 @@ private fun HeroWeatherClusterContent(
     Row(
       modifier = Modifier.height(IntrinsicSize.Max),
       verticalAlignment = Alignment.Top,
-      horizontalArrangement = Arrangement.spacedBy((if (isCompact) 10f else 14f * scaleFactor).dp),
+      horizontalArrangement = Arrangement.spacedBy(middleRowGapDp),
     ) {
       Column(
         modifier = Modifier.fillMaxHeight(),
@@ -1918,17 +1932,17 @@ private fun HeroWeatherClusterContent(
           style =
             MaterialTheme.typography.titleMedium.copy(
               fontSize = condSp,
-              lineHeight = condSp,
+              lineHeight = (condSp.value + 4f).sp,
               lineHeightStyle =
                 LineHeightStyle(
                   alignment = LineHeightStyle.Alignment.Center,
-                  trim = LineHeightStyle.Trim.Both,
+                  trim = LineHeightStyle.Trim.None,
                 ),
             ),
           color = plasma.primaryAccent,
           minFontSize = condMinSp,
           modifier =
-            Modifier.widthIn(max = ((if (isCompact) 128f else 146f) * scaleFactor).dp)
+            Modifier.widthIn(max = condMaxWidthDp)
               .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
               .testTag("current_condition_text"),
         )
@@ -1937,7 +1951,7 @@ private fun HeroWeatherClusterContent(
       Column(
         modifier = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy((if (isCompact) 1f else 2f * scaleFactor).dp),
+        verticalArrangement = Arrangement.spacedBy((if (isCompact) 2f else 3f * scaleFactor).dp),
       ) {
         Row(verticalAlignment = Alignment.Top) {
           Text(
@@ -1961,10 +1975,10 @@ private fun HeroWeatherClusterContent(
             style =
               MaterialTheme.typography.headlineMedium.copy(
                 fontSize = unitSp,
-                lineHeight = (unitSp.value + 2f).sp,
+                lineHeight = (unitSp.value + 3f).sp,
               ),
             color = plasma.primaryAccent,
-            modifier = Modifier.padding(top = ((if (isCompact) 2f else 4f) * scaleFactor).dp, start = 2.dp),
+            modifier = Modifier.padding(top = ((if (isCompact) 3f else 6f) * scaleFactor).dp, start = 3.dp),
           )
         }
 
@@ -1973,11 +1987,11 @@ private fun HeroWeatherClusterContent(
           style =
             MaterialTheme.typography.bodyLarge.copy(
               fontSize = feelsSp,
-              lineHeight = feelsSp,
+              lineHeight = (feelsSp.value + 4f).sp,
               lineHeightStyle =
                 LineHeightStyle(
                   alignment = LineHeightStyle.Alignment.Center,
-                  trim = LineHeightStyle.Trim.Both,
+                  trim = LineHeightStyle.Trim.None,
                 ),
             ),
           color = plasma.secondaryTextColor,
@@ -1988,156 +2002,59 @@ private fun HeroWeatherClusterContent(
       }
     }
 
-    // Stacked Secondary Atmospheric Details: Humidity/Wind, then Low/High, then Sunrise/Sunset
-    val detailsContainerModifier =
-      (if (tightWrap) Modifier.wrapContentWidth() else Modifier.fillMaxWidth())
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-
-    BoxWithConstraints(
-      modifier = detailsContainerModifier,
-      contentAlignment = Alignment.Center,
-    ) {
-      val density = LocalDensity.current
-      val fallbackMaxPx = with(density) { (360f * scaleFactor).dp.roundToPx() }
-      val effectiveMaxWidthPx =
-        if (constraints.hasBoundedWidth) constraints.maxWidth else fallbackMaxPx
-
-      val detailsBaseStyle =
-        MaterialTheme.typography.bodyLarge.copy(
-          fontSize = detailsSp,
-          lineHeight = detailsSp,
-          lineHeightStyle =
-            LineHeightStyle(
-              alignment = LineHeightStyle.Alignment.Center,
-              trim = LineHeightStyle.Trim.Both,
-            ),
-        )
-
-      val dailyRangeString = "Low ${snapshot.todayLowTemp}° · High ${snapshot.todayHighTemp}°"
-      val humidityString = "${snapshot.humidityPercent}%"
-      val windString = "${snapshot.windSpeed} ${snapshot.windUnitLabel}"
-      val humidityWindWidthSample = "00  $humidityString      00  $windString"
-      val sunriseString =
-        formatSunTimeLabel(snapshot.sunriseHour24, snapshot.sunriseMinute, use24Hour)
-      val sunsetString =
-        formatSunTimeLabel(snapshot.sunsetHour24, snapshot.sunsetMinute, use24Hour)
-      val sunRowWidthSample = "00   $sunriseString      00   $sunsetString"
-      val detailStrings =
-        remember(dailyRangeString, humidityWindWidthSample, sunRowWidthSample) {
-          listOf(humidityWindWidthSample, dailyRangeString, sunRowWidthSample)
-        }
-
-      val uniformDetailsSize =
-        rememberUniformSingleLineFontSize(
-          texts = detailStrings,
-          style = detailsBaseStyle,
-          maxWidthPx = effectiveMaxWidthPx,
-          minFontSize = detailsMinSp,
-        )
-      val detailsStyle =
-        detailsBaseStyle.copy(
-          fontSize = uniformDetailsSize,
-          lineHeight = (uniformDetailsSize.value + 2f).sp,
-        )
-
-      Column(
-        modifier = if (tightWrap) Modifier.width(IntrinsicSize.Max) else Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy((if (isCompact) 1f else 2f * scaleFactor).dp),
-      ) {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy((if (isCompact) 14f else 18f * scaleFactor).dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((if (isCompact) 4f else 6f * scaleFactor).dp),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.WaterDrop,
-              contentDescription = "Humidity",
-              tint = plasma.secondaryAccent,
-              modifier = Modifier.size(detailIconDp),
-            )
-            Text(
-              text = humidityString,
-              style = detailsStyle,
-              color = plasma.secondaryTextColor,
-              maxLines = 1,
-              softWrap = false,
-            )
-          }
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((if (isCompact) 4f else 6f * scaleFactor).dp),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.Air,
-              contentDescription = "Wind speed",
-              tint = plasma.secondaryAccent,
-              modifier = Modifier.size(detailIconDp),
-            )
-            Text(
-              text = windString,
-              style = detailsStyle,
-              color = plasma.secondaryTextColor,
-              maxLines = 1,
-              softWrap = false,
-            )
-          }
-        }
-
-        Text(
-          text = dailyRangeString,
-          style = detailsStyle.copy(fontWeight = FontWeight.Medium),
-          color = plasma.primaryTextColor,
-          maxLines = 1,
-          softWrap = false,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.testTag("daily_range_text"),
-        )
-
-        Row(
-          horizontalArrangement = Arrangement.spacedBy((if (isCompact) 14f else 18f * scaleFactor).dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((if (isCompact) 4f else 6f * scaleFactor).dp),
-          ) {
-            SunriseSunGlyph(
-              accent = plasma.primaryAccent,
-              size = detailIconDp,
-            )
-            Text(
-              text = sunriseString,
-              style = detailsStyle,
-              color = plasma.secondaryTextColor,
-              maxLines = 1,
-              softWrap = false,
-              modifier = Modifier.testTag("sunrise_time_text"),
-            )
-          }
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((if (isCompact) 4f else 6f * scaleFactor).dp),
-          ) {
-            SunsetMoonGlyph(
-              accent = plasma.secondaryAccent,
-              size = detailIconDp,
-            )
-            Text(
-              text = sunsetString,
-              style = detailsStyle,
-              color = plasma.secondaryTextColor,
-              maxLines = 1,
-              softWrap = false,
-              modifier = Modifier.testTag("sunset_time_text"),
-            )
-          }
-        }
+    // Bottom Hero Details: Single-line 10-second 3D cube roll alternating Humidity/Wind, Low/High, Sunrise/Sunset
+    val density = LocalDensity.current
+    val maxDetailsWidthPx =
+      with(density) {
+        ((if (isCompact) 320f else if (wideSpread) 560f else 380f) * scaleFactor).dp.roundToPx()
       }
-    }
+    val detailsBaseStyle =
+      MaterialTheme.typography.bodyLarge.copy(
+        fontSize = detailsSp,
+        lineHeight = maxOf(detailsSp.value * 1.40f, detailsSp.value + 6f).sp,
+        lineHeightStyle =
+          LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.None,
+          ),
+      )
+
+    val dailyRangeString = "Low ${snapshot.todayLowTemp}° · High ${snapshot.todayHighTemp}°"
+    val humidityString = "${snapshot.humidityPercent}%"
+    val windString = "${snapshot.windSpeed} ${snapshot.windUnitLabel}"
+    val humidityWindWidthSample = "00  $humidityString      00  $windString"
+    val sunriseString =
+      formatSunTimeLabel(snapshot.sunriseHour24, snapshot.sunriseMinute, use24Hour)
+    val sunsetString =
+      formatSunTimeLabel(snapshot.sunsetHour24, snapshot.sunsetMinute, use24Hour)
+    val sunRowWidthSample = "00   $sunriseString      00   $sunsetString"
+    val detailStrings =
+      remember(dailyRangeString, humidityWindWidthSample, sunRowWidthSample) {
+        listOf(humidityWindWidthSample, dailyRangeString, sunRowWidthSample)
+      }
+
+    val uniformDetailsSize =
+      rememberUniformSingleLineFontSize(
+        texts = detailStrings,
+        style = detailsBaseStyle,
+        maxWidthPx = maxDetailsWidthPx,
+        minFontSize = detailsMinSp,
+      )
+    val detailsStyle =
+      detailsBaseStyle.copy(
+        fontSize = uniformDetailsSize,
+        lineHeight = maxOf(uniformDetailsSize.value * 1.40f, uniformDetailsSize.value + 6f).sp,
+      )
+
+    RotatingHeroDetailsCube(
+      snapshot = snapshot,
+      use24Hour = use24Hour,
+      plasma = plasma,
+      detailsStyle = detailsStyle,
+      detailIconDp = detailIconDp,
+      itemGapDp = detailItemGapDp,
+      modifier = if (tightWrap) Modifier.wrapContentWidth() else Modifier,
+    )
   }
 }
 

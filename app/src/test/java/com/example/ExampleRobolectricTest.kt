@@ -938,4 +938,152 @@ class ExampleRobolectricTest {
       settingsState.value.copy(showBottomBarPrecipitation = true, showBottomBarWind = false)
     verifySubLabelUnclipped("Slight")
   }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `hero details cube rotates every 10 seconds and ignores dpad bottom bar step events`() {
+    val stepFlow = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 16)
+    val plasma =
+      PlasmaShieldState(
+        initialColors =
+          PlasmaColors(
+            primaryTextColor = SoftFrostText,
+            secondaryTextColor = MutedSlateText,
+            primaryAccent = AuroraCyan,
+            secondaryAccent = SeafoamTeal,
+          ),
+        offsetXDpFloatState = mutableFloatStateOf(0f),
+        offsetYDpFloatState = mutableFloatStateOf(0f),
+        pulseState = mutableFloatStateOf(1f),
+      )
+    val snapshot =
+      WeatherSnapshot(
+        locationName = "Seattle, WA",
+        latitude = 47.6062,
+        longitude = -122.3321,
+        currentTemp = 54,
+        feelsLikeTemp = 51,
+        todayHighTemp = 58,
+        todayLowTemp = 44,
+        currentCondition = WeatherCondition.PARTLY_CLOUDY,
+        tempUnit = TemperatureUnit.FAHRENHEIT,
+        windSpeed = 12,
+        windGusts = 22,
+        windUnitLabel = "mph",
+        humidityPercent = 76,
+        hourlySlots =
+          (0 until 12).map { idx ->
+            HourlySlot(idx, 0, 50 + idx, WeatherCondition.PARTLY_CLOUDY, 15, isDay = true, isNow = idx == 0)
+          },
+        next12Hours =
+          (0 until 12).map { idx ->
+            HourlyMetricSlot(idx, 0, 15, 12, 22, 180, 30)
+          },
+        dailyForecasts =
+          listOf("Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon").map { day ->
+            DailyForecast(day, WeatherCondition.PARTLY_CLOUDY, 58, 44, 15)
+          },
+        alerts = emptyList(),
+        sunriseHour24 = 7,
+        sunriseMinute = 10,
+        sunsetHour24 = 16,
+        sunsetMinute = 35,
+        fetchedAtEpochMs = 1_000_000L,
+      )
+
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(960.dp, 540.dp)) {
+          ScreensaverWeatherCanvas(
+            snapshot = snapshot,
+            settings =
+              UserSettings(
+                show7DayForecast = true,
+                showBottomBarTemp24h = true,
+                showBottomBarPrecipitation = true,
+                showBottomBarWind = true,
+                showBottomBarAirQuality = true,
+              ),
+            clockDisplay = ClockDisplay("5:12 PM", "Thu, Nov 26"),
+            plasma = plasma,
+            forceTvWide = true,
+            bottomBarStepEvents = stepFlow,
+            onUpdateDriftBounds = { _, _ -> },
+          )
+        }
+      }
+    }
+
+    fun activeHeroDetailFace(): String? =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("hero_details_cube"))
+        .fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
+
+    fun activeBottomBarFace(): String? =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("hourly_forecast_section"))
+        .fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
+
+    composeTestRule.mainClock.advanceTimeByFrame()
+    composeTestRule.waitForIdle()
+    assertEquals("Humidity & Wind", activeHeroDetailFace())
+    assertEquals(HourlyCubeFace.FORECAST_24H.title, activeBottomBarFace())
+
+    // Hero details cube must not overlap the 7-day panel horizontally or bottom bar vertically
+    val heroCubeBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("hero_details_cube"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val multiDayBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("multiday_forecast_section"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val bottomBarBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("hourly_forecast_section"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    assertTrue(
+      "Expected hero cube right (${heroCubeBounds.right}) left of 7-day panel (${multiDayBounds.left})",
+      heroCubeBounds.right <= multiDayBounds.left + 1f,
+    )
+    assertTrue(
+      "Expected hero cube bottom (${heroCubeBounds.bottom}) above bottom bar (${bottomBarBounds.top})",
+      heroCubeBounds.bottom <= bottomBarBounds.top + 1f,
+    )
+
+    // D-Pad Down (+1) and Up (-1) step the bottom bar, NOT the hero details cube
+    assertTrue(stepFlow.tryEmit(1))
+    composeTestRule.mainClock.advanceTimeBy(500L)
+    composeTestRule.waitForIdle()
+    assertEquals(HourlyCubeFace.PRECIPITATION_12H.title, activeBottomBarFace())
+    assertEquals("Humidity & Wind", activeHeroDetailFace())
+
+    // At ~10 seconds total elapsed, hero details cube rolls to Low & High
+    composeTestRule.mainClock.advanceTimeBy(9_600L)
+    composeTestRule.waitForIdle()
+    assertEquals("Low & High", activeHeroDetailFace())
+
+    // D-Pad Up (-1) rewinds bottom bar, still leaves hero details cube untouched
+    assertTrue(stepFlow.tryEmit(-1))
+    composeTestRule.mainClock.advanceTimeBy(500L)
+    composeTestRule.waitForIdle()
+    assertEquals(HourlyCubeFace.FORECAST_24H.title, activeBottomBarFace())
+    assertEquals("Low & High", activeHeroDetailFace())
+
+    // Another ~10 seconds -> Sunrise & Sunset
+    composeTestRule.mainClock.advanceTimeBy(9_600L)
+    composeTestRule.waitForIdle()
+    assertEquals("Sunrise & Sunset", activeHeroDetailFace())
+
+    // Another ~10 seconds -> wraps back to Humidity & Wind
+    composeTestRule.mainClock.advanceTimeBy(10_100L)
+    composeTestRule.waitForIdle()
+    assertEquals("Humidity & Wind", activeHeroDetailFace())
+  }
 }
