@@ -1,0 +1,103 @@
+# PlasmaGuard Weather
+
+**PlasmaGuard Weather** is a burn-in-safe weather dashboard and Android TV screensaver built for OLED, QD-OLED, and Plasma displays. It renders live weather, hourly trends, severe advisories, and a clock over a pure `#000000` black canvas while continuously drifting content across the screen to protect pixels during long idle periods.
+
+---
+
+## Features
+
+- **OLED & Plasma Burn-In Shield**
+  - Pure true-black background with zero static boxes or harsh borders.
+  - Continuous screen-wide pixel drift in either **Clockwise** perimeter glide or **DVD Bounce** diagonal rebound mode, across 5 adjustable speeds.
+  - Automatically expands available screen travel when side or bottom panels are turned off.
+- **Hero Weather Cluster**
+  - Displays the active city, live clock & date, weather icon, current condition, actual temperature, and feels-like temperature.
+  - Features an independent single-line **3D Cube Roll** at the bottom of the hero cluster that alternates **Humidity & Wind**, **Low / High**, and **Sunrise / Sunset** every 10 seconds.
+  - Scales up cleanly to fill the screen when optional forecast panels are hidden.
+- **7-Day Forecast Panel**
+  - Optional vertical 7-day outlook alongside the hero cluster showing daily icons, precipitation chances, and high/low temperatures.
+- **3D Rotating Bottom Forecast Bar**
+  - Cycles through up to four 3D cube faces roughly every 15 seconds:
+    1. **24-Hour Forecast** — Hourly temperatures and condition glyphs.
+    2. **12-Hour Precipitation** — Rain/snow probability bars and intensity labels (`Dry`, `Slight`, `Chance`, `Likely`, `High`).
+    3. **12-Hour Wind Speed** — Wind speeds, gusts, and directional compass arrows.
+    4. **12-Hour Air Quality** — US AQI values and health category badges (`Good`, `Mod`, `Sens`, etc.).
+  - Automatically hides the entire bottom bar if all four panels are toggled off.
+- **Live Severe Weather Alerts**
+  - Optional pinned top marquee banner displaying active NOAA / National Weather Service alerts (US locations), paired with global weather and air-quality data from Open-Meteo.
+- **Multi-City Support**
+  - Save up to 5 cities or zip codes and switch instantly with your TV remote or auto-rotate every 2 minutes.
+- **Android TV Screensaver (Daydream) & Phone Support**
+  - Runs both as a full-screen TV/touch app and as Android TV's native system **Screensaver**.
+  - On portrait phones, includes an optional **TV 16:9 View** preview stage alongside full portrait fill.
+- **In-App Updates**
+  - Built-in updater checks GitHub Releases for newer `PlasmaGuardWeather-v*.apk` builds, downloads them inside the app, and launches Android's system Package Installer.
+
+---
+
+## Controls
+
+### TV Remote (D-Pad)
+| Button | Action |
+| :--- | :--- |
+| **Left / Right** | Swap between your saved cities |
+| **Up / Down** | Step backward / forward through the Bottom Bar 3D cube panels *(temporarily doubles the hold timer once so you can read a panel; does not affect the Hero details cube)* |
+| **Center / OK / Enter / Menu** | Open **PlasmaGuard Weather Controls** (Settings) |
+| **Back** | Close Settings and return to the screensaver |
+
+### Touch Screens
+- **Tap anywhere** on the screensaver to open **PlasmaGuard Weather Controls** (the top-right gear icon also appears briefly after input and auto-hides after 15 seconds of inactivity).
+
+---
+
+## Settings Reference
+
+Open **PlasmaGuard Weather Controls** to customize every part of the display:
+
+### Locations (`1/5` – `5/5`)
+- **Search City or Zip:** Look up cities or postal codes and save up to 5 locations.
+- **Saved Location Pills:** Select an active location or remove saved cities (when more than one is saved).
+- **Auto-Rotate Cities:** Toggle **ON (2 min)** or **OFF** to cycle through saved locations automatically every 2 minutes.
+
+### Units & Clock
+- **Temp:** Switch between **°F** and **°C**.
+- **Wind:** Switch between **mph** and **kph**.
+- **Clock:** Switch between **12-Hour** and **24-Hour** time formats.
+
+### Display Panels & Alerts
+- **7-Day Forecast:** Show or hide the 7-day forecast panel (**ON** / **OFF**).
+- **Severe Alerts:** Show or hide the top severe weather marquee banner (**ON** / **OFF**).
+- **Bottom Bar (`0/4` – `4/4 enabled`):** Independently toggle **24h Temp**, **Precipitation**, **Wind**, and **Air Quality**. Turning all four **OFF** hides the bottom bar completely.
+
+### Motion & Burn-In Shield
+- **Motion Mode:**
+  - **Clockwise:** Glides steadily along the edges of the screen.
+  - **DVD Bounce:** Drifts diagonally and rebounds off each edge like a classic DVD screensaver.
+- **Drift Speed:** Choose from **Slowest**, **Slow**, **Medium**, **Fast**, or **Fastest**.
+
+### Text Color
+Pick a **Display Text Color** theme for all screen typography and accents:
+- **White (Default)**
+- **Rainbow Timer (Smooth Blend)** — Smoothly cycles across spectrum hues over time.
+- **Rainbow Bounce (Contrast Hit)** — Shifts to a contrasting hue whenever the layout bounces or steps edges.
+- **Solid Accents:** **Electric Cyan**, **Mint**, **Solar Gold**, **Coral**, **Violet**, **Cobalt**.
+
+### Quick Actions & App Updates
+- **Refresh Weather:** Immediately fetch updated conditions, forecasts, and advisories.
+- **Resume Screensaver:** Close settings and return to the live screensaver.
+- **Check for Updates:** Check GitHub Releases for a newer APK. First-time in-app installs prompt you once via **Allow Updates** to grant Android's *Install Unknown Apps* permission, then open Android's Package Installer.
+
+---
+
+## Installation & Android TV Setup
+
+### Install the APK
+1. Download the latest **`PlasmaGuardWeather-v*.apk`** from the repository's **Releases** page.
+2. Open or sideload the APK on your Android TV / streaming box or Android device (Android 7.0+ / API 24+).
+3. Launch **PlasmaGuard Weather** from your apps drawer, search for your city, and adjust your burn-in shield and panel preferences.
+
+### Set as Your Android TV System Screensaver
+1. Open Android TV **Settings**.
+2. Go to **Device Preferences** → **Screen saver** *(location may vary slightly by Android TV / Google TV version)*.
+3. Select **Screen saver** → **PlasmaGuard Weather**.
+4. Adjust **When to start** to your preferred idle timeout.
