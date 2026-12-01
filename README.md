@@ -45,6 +45,8 @@
 | **Center / OK / Enter / Menu** | Open **PlasmaGuard Weather Controls** (Settings) |
 | **Back** | Close Settings and return to the screensaver |
 
+-D-pad only works when screensaver manually launched as app, not from idle screensaver. Pressing D-pad when it's in screensaver form just kicks you out of the screensaver.
+
 ### Touch Screens
 - **Tap anywhere** on the screensaver to open **PlasmaGuard Weather Controls** (the top-right gear icon also appears briefly after input and auto-hides after 15 seconds of inactivity).
 
