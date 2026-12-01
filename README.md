@@ -1,6 +1,6 @@
 # PlasmaGuard Weather
 
-**PlasmaGuard Weather** is a burn-in-safe weather dashboard and Android TV screensaver built for OLED, QD-OLED, and Plasma displays. It renders live weather, hourly trends, severe advisories, and a clock over a pure `#000000` black canvas while continuously drifting content across the screen to protect pixels during long idle periods.
+**PlasmaGuard Weather** is a burn-in-proof weather dashboard and Android TV screensaver built for OLED, QD-OLED, and Plasma displays. It renders live weather, hourly trends, severe advisories, and a clock over a pure `#000000` black canvas while continuously drifting content across the screen to protect pixels during long idle periods.
 
 ---
 
@@ -8,9 +8,9 @@
 
 - **OLED & Plasma Burn-In Shield**
   - Pure true-black background with zero static boxes or harsh borders.
-  - Continuous screen-wide pixel drift in either **Clockwise** perimeter glide or **DVD Bounce** diagonal rebound mode, across 5 adjustable speeds.
+  - Continuous screen-wide pixel drift in either **Clockwise** perimeter glide or **DVD Logo Bounce** diagonal rebound mode, across 5 adjustable speeds.
   - Automatically expands available screen travel when side or bottom panels are turned off.
-- **Hero Weather Cluster**
+- **Main Weather Cluster**
   - Displays the active city, live clock & date, weather icon, current condition, actual temperature, and feels-like temperature.
   - Features an independent single-line **3D Cube Roll** at the bottom of the hero cluster that alternates **Humidity & Wind**, **Low / High**, and **Sunrise / Sunset** every 10 seconds.
   - Scales up cleanly to fill the screen when optional forecast panels are hidden.
@@ -28,7 +28,7 @@
 - **Multi-City Support**
   - Save up to 5 cities or zip codes and switch instantly with your TV remote or auto-rotate every 2 minutes.
 - **Android TV Screensaver (Daydream) & Phone Support**
-  - Runs both as a full-screen TV/touch app and as Android TV's native system **Screensaver**.
+  - Runs both as a full-screen TV/touch app and as Android TV's native system **Screensaver** on devices that aren't locked to only daydream.
   - On portrait phones, includes an optional **TV 16:9 View** preview stage alongside full portrait fill.
 - **In-App Updates**
   - Built-in updater checks GitHub Releases for newer `PlasmaGuardWeather-v*.apk` builds, downloads them inside the app, and launches Android's system Package Installer.
@@ -37,7 +37,7 @@
 
 ## Controls
 
-### TV Remote (D-Pad)
+### TV Remote (D-Pad) when launched as App
 | Button | Action |
 | :--- | :--- |
 | **Left / Right** | Swap between your saved cities |
@@ -45,7 +45,7 @@
 | **Center / OK / Enter / Menu** | Open **PlasmaGuard Weather Controls** (Settings) |
 | **Back** | Close Settings and return to the screensaver |
 
--D-pad only works when screensaver manually launched as app, not from idle screensaver. Pressing D-pad when it's in screensaver form just kicks you out of the screensaver.
+-D-pad only works when screensaver manually launched as app, not from idle screensaver. Pressing D-pad when it's in screensaver from idle just kicks you out of the screensaver.
 
 ### Touch Screens
 - **Tap anywhere** on the screensaver to open **PlasmaGuard Weather Controls** (the top-right gear icon also appears briefly after input and auto-hides after 15 seconds of inactivity).
@@ -69,7 +69,7 @@ Open **PlasmaGuard Weather Controls** to customize every part of the display:
 ### Display Panels & Alerts
 - **7-Day Forecast:** Show or hide the 7-day forecast panel (**ON** / **OFF**).
 - **Severe Alerts:** Show or hide the top severe weather marquee banner (**ON** / **OFF**).
-- **Bottom Bar (`0/4` – `4/4 enabled`):** Independently toggle **24h Temp**, **Precipitation**, **Wind**, and **Air Quality**. Turning all four **OFF** hides the bottom bar completely.
+- **Bottom Bar (`0/4` – `4/4 enabled`):** Independently toggle **24h Temp**, **12h Precipitation**, **12h Wind**, and **12h Air Quality**. Turning all four **OFF** hides the bottom bar completely.
 
 ### Motion & Burn-In Shield
 - **Motion Mode:**
