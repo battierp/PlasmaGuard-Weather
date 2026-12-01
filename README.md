@@ -41,7 +41,7 @@
 | Button | Action |
 | :--- | :--- |
 | **Left / Right** | Swap between your saved cities |
-| **Up / Down** | Step backward / forward through the Bottom Bar 3D cube panels *(temporarily doubles the hold timer once so you can read a panel; does not affect the Hero details cube)* |
+| **Up / Down** | Step backward / forward through the Bottom Bar 3D cube panels |
 | **Center / OK / Enter / Menu** | Open **PlasmaGuard Weather Controls** (Settings) |
 | **Back** | Close Settings and return to the screensaver |
 
