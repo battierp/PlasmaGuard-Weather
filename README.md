@@ -86,8 +86,7 @@ Pick a **Display Text Color** theme for all screen typography and accents:
 - **Solid Accents:** **Electric Cyan**, **Mint**, **Solar Gold**, **Coral**, **Violet**, **Cobalt**.
 
 ### Quick Actions & App Updates
-- **Refresh Weather:** Immediately fetch updated conditions, forecasts, and advisories.
-- **Resume Screensaver:** Close settings and return to the live screensaver.
+- **Refresh Weather:** Immediately fetch updated conditions, forecasts, and advisories (or reload if data looks missing). Otherwise, PlasmaGuard Weather automatically refreshes all saved cities together every 20 minutes (and updates the 7-day forecast hourly), skipping hidden panels to save bandwidth.
 - **Check for Updates:** Check GitHub Releases for a newer APK. First-time in-app installs prompt you once via **Allow Updates** to grant Android's *Install Unknown Apps* permission, then open Android's Package Installer.
 
 ---

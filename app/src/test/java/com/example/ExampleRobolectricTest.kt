@@ -770,23 +770,45 @@ class ExampleRobolectricTest {
       assertEquals(driftBounds.first().width, b.width, 1.5f)
     }
 
-    // Refresh Weather and Resume Screensaver share exact row alignment and width, above App Updates
-    val checkUpdatesBounds = boundsOf("check_app_update_button")
+    // Resume Screensaver is removed; Refresh Weather sits above helper text, attribution, and App Updates
+    composeTestRule
+      .onNode(androidx.compose.ui.test.hasTestTag("resume_screensaver_button"))
+      .assertDoesNotExist()
+    composeTestRule
+      .onNode(androidx.compose.ui.test.hasTestTag("check_app_update_button"))
+      .performScrollTo()
+    composeTestRule.waitForIdle()
     val refreshBounds =
       composeTestRule
         .onNode(androidx.compose.ui.test.hasTestTag("refresh_weather_button"))
         .fetchSemanticsNode()
         .boundsInRoot
-    val resumeBounds =
+    val helperBounds =
       composeTestRule
-        .onNode(androidx.compose.ui.test.hasTestTag("resume_screensaver_button"))
+        .onNode(androidx.compose.ui.test.hasTestTag("refresh_weather_helper_text"))
         .fetchSemanticsNode()
         .boundsInRoot
-    assertEquals(refreshBounds.top, resumeBounds.top, 1f)
-    assertEquals(refreshBounds.width, resumeBounds.width, 1f)
+    val attributionBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("forecast_data_attribution_text"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val checkUpdatesBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("check_app_update_button"))
+        .fetchSemanticsNode()
+        .boundsInRoot
     assertTrue(
-      "Expected Check for Updates (${checkUpdatesBounds.top}) below Resume Screensaver (${resumeBounds.bottom})",
-      checkUpdatesBounds.top > resumeBounds.bottom,
+      "Expected auto-refresh helper (${helperBounds.top}) below Refresh Weather (${refreshBounds.bottom})",
+      helperBounds.top >= refreshBounds.bottom,
+    )
+    assertTrue(
+      "Expected attribution (${attributionBounds.top}) below auto-refresh helper (${helperBounds.bottom})",
+      attributionBounds.top >= helperBounds.bottom,
+    )
+    assertTrue(
+      "Expected Check for Updates (${checkUpdatesBounds.top}) below attribution (${attributionBounds.bottom})",
+      checkUpdatesBounds.top > attributionBounds.bottom,
     )
   }
 

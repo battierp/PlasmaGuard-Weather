@@ -19,6 +19,8 @@ import com.example.data.model.isRemoteVersionNewer
 import com.example.data.model.normalizeCityAutocompleteQuery
 import com.example.data.model.normalizeVersionTag
 import com.example.data.remote.NetworkModule
+import com.example.data.repository.CORE_WEATHER_REFRESH_INTERVAL_MS
+import com.example.data.repository.WeatherRefreshTrigger
 import com.example.data.repository.WeatherRepository
 import com.example.data.update.ApkCompatibilityResult
 import com.example.data.update.AppUpdateManager
@@ -87,7 +89,7 @@ private const val AUTO_ROTATE_INTERVAL_MS = 120_000L
 
 class ScreensaverViewModel(application: Application) : AndroidViewModel(application) {
   private val prefsRepo = UserPreferencesRepository(application, NetworkModule.moshi)
-  private val weatherRepo = WeatherRepository(prefsRepo)
+  private val weatherRepo = WeatherRepository.getInstance(application)
 
   val settings: StateFlow<UserSettings> =
     prefsRepo.settingsFlow.stateIn(
@@ -136,10 +138,34 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
     viewModelScope.launch {
       prefsRepo.settingsFlow
         .distinctUntilChangedBy {
-          "${it.latitude}:${it.longitude}:${it.temperatureUnit.name}:${it.windSpeedUnit.name}:${it.showSevereWeatherAlerts}:${it.hasExplicitLocation}"
+          "${it.latitude}:${it.longitude}:${it.temperatureUnit.name}:${it.windSpeedUnit.name}:" +
+            "${it.show7DayForecast}:${it.showBottomBarTemp24h}:${it.showBottomBarWind}:" +
+            "${it.showBottomBarAirQuality}:${it.showBottomBarPrecipitation}:${it.showSevereWeatherAlerts}:${it.hasExplicitLocation}"
         }
         .collectLatest { currentSettings ->
-          refreshWeatherInternal(currentSettings)
+          weatherRepo.getMemoryCachedSnapshot(currentSettings)?.let { cached ->
+            _weatherState.value = WeatherUiState.Ready(cached)
+          }
+          refreshWeatherInternal(currentSettings, trigger = WeatherRefreshTrigger.AUTO_OR_CACHE)
+        }
+    }
+
+    // Keep all saved cities warmed on initial load / list changes without re-fetching fresh cities
+    viewModelScope.launch {
+      prefsRepo.settingsFlow
+        .distinctUntilChangedBy {
+          "${it.savedLocations.map { loc -> "${loc.latitude},${loc.longitude}" }}:" +
+            "${it.temperatureUnit.name}:${it.windSpeedUnit.name}:${it.show7DayForecast}:" +
+            "${it.showBottomBarTemp24h}:${it.showBottomBarWind}:${it.showBottomBarAirQuality}:" +
+            "${it.showBottomBarPrecipitation}:${it.showSevereWeatherAlerts}"
+        }
+        .collectLatest { currentSettings ->
+          if (currentSettings.savedLocations.size > 1) {
+            weatherRepo.refreshOtherSavedLocations(
+              settings = currentSettings,
+              trigger = WeatherRefreshTrigger.AUTO_OR_CACHE,
+            )
+          }
         }
     }
 
@@ -166,25 +192,34 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
       }
     }
 
-    // Refresh weather automatically every 20 minutes while screensaver is active
+    // Refresh weather for active and saved cities together every 20 minutes (7-day refreshes hourly)
     viewModelScope.launch {
       while (isActive) {
-        delay(20 * 60 * 1000L)
-        refreshWeatherInternal(settings.value)
+        delay(CORE_WEATHER_REFRESH_INTERVAL_MS)
+        val current = settings.value
+        refreshWeatherInternal(current, trigger = WeatherRefreshTrigger.SCHEDULED_20M)
+        weatherRepo.refreshOtherSavedLocations(current, trigger = WeatherRefreshTrigger.SCHEDULED_20M)
       }
     }
   }
 
   fun refreshWeather() {
-    viewModelScope.launch { refreshWeatherInternal(settings.value) }
+    viewModelScope.launch {
+      val current = settings.value
+      refreshWeatherInternal(current, trigger = WeatherRefreshTrigger.MANUAL_FULL)
+      weatherRepo.refreshOtherSavedLocations(current, trigger = WeatherRefreshTrigger.MANUAL_FULL)
+    }
   }
 
-  private suspend fun refreshWeatherInternal(currentSettings: UserSettings) {
+  private suspend fun refreshWeatherInternal(
+    currentSettings: UserSettings,
+    trigger: WeatherRefreshTrigger = WeatherRefreshTrigger.AUTO_OR_CACHE,
+  ) {
     if (_weatherState.value !is WeatherUiState.Ready) {
       _weatherState.value = WeatherUiState.Loading
     }
     weatherRepo
-      .getWeather(currentSettings)
+      .getWeather(currentSettings, trigger = trigger, persistSnapshot = true)
       .onSuccess { snapshot -> _weatherState.value = WeatherUiState.Ready(snapshot) }
       .onFailure { error ->
         if (_weatherState.value !is WeatherUiState.Ready) {

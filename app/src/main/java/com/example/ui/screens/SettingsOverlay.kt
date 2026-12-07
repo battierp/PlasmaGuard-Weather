@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -455,10 +454,6 @@ fun SettingsOverlay(
                 QuickActionsRow(
                   accentColor = accentColor,
                   onRefreshWeather = onRefreshWeather,
-                  onResumeScreensaver = {
-                    keyboardController?.hide()
-                    onDismiss()
-                  },
                 )
 
                 AppUpdatesSectionCard(
@@ -556,10 +551,6 @@ fun SettingsOverlay(
             QuickActionsRow(
               accentColor = accentColor,
               onRefreshWeather = onRefreshWeather,
-              onResumeScreensaver = {
-                keyboardController?.hide()
-                onDismiss()
-              },
             )
 
             AppUpdatesSectionCard(
@@ -1208,94 +1199,63 @@ private fun AppearanceSectionCard(
 private fun QuickActionsRow(
   accentColor: Color,
   onRefreshWeather: () -> Unit,
-  onResumeScreensaver: () -> Unit,
 ) {
   Column(
     modifier = Modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    var refreshFocused by remember { mutableStateOf(false) }
+    val refreshFocusRequester = remember { FocusRequester() }
+    val refreshScale by
+      animateFloatAsState(
+        targetValue = if (refreshFocused) 1.025f else 1f,
+        label = "refresh_scale",
+      )
+    OutlinedButton(
+      onClick = onRefreshWeather,
+      modifier =
+        Modifier.fillMaxWidth()
+          .height(48.dp)
+          .scale(refreshScale)
+          .columnFocusable(key = "refresh_weather_button", focusRequester = refreshFocusRequester)
+          .onFocusChanged { refreshFocused = it.isFocused || it.hasFocus }
+          .testTag("refresh_weather_button"),
+      shape = RoundedCornerShape(12.dp),
+      border =
+        BorderStroke(
+          width = if (refreshFocused) 3.dp else 1.dp,
+          color = if (refreshFocused) BrightGold else SubtleOutline,
+        ),
+      colors =
+        ButtonDefaults.outlinedButtonColors(
+          containerColor =
+            if (refreshFocused) lerp(DeepCardSurface, BrightGold, 0.16f)
+            else DeepCardSurface.copy(alpha = 0.72f),
+        ),
     ) {
-      var refreshFocused by remember { mutableStateOf(false) }
-      val refreshFocusRequester = remember { FocusRequester() }
-      val refreshScale by
-        animateFloatAsState(
-          targetValue = if (refreshFocused) 1.04f else 1f,
-          label = "refresh_scale",
-        )
-      OutlinedButton(
-        onClick = onRefreshWeather,
-        modifier =
-          Modifier.weight(1f)
-            .height(48.dp)
-            .scale(refreshScale)
-            .columnFocusable(key = "refresh_weather_button", focusRequester = refreshFocusRequester)
-            .onFocusChanged { refreshFocused = it.isFocused || it.hasFocus }
-            .testTag("refresh_weather_button"),
-        shape = RoundedCornerShape(12.dp),
-        border =
-          BorderStroke(
-            width = if (refreshFocused) 3.dp else 1.dp,
-            color = if (refreshFocused) BrightGold else SubtleOutline,
-          ),
-        colors =
-          ButtonDefaults.outlinedButtonColors(
-            containerColor =
-              if (refreshFocused) lerp(DeepCardSurface, BrightGold, 0.16f)
-              else DeepCardSurface.copy(alpha = 0.72f),
-          ),
-      ) {
-        Icon(imageVector = Icons.Rounded.Refresh, contentDescription = null, tint = accentColor)
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-          text = "Refresh Weather",
-          color = SoftFrostText,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-
-      var resumeFocused by remember { mutableStateOf(false) }
-      val resumeFocusRequester = remember { FocusRequester() }
-      val resumeScale by
-        animateFloatAsState(
-          targetValue = if (resumeFocused) 1.04f else 1f,
-          label = "resume_scale",
-        )
-      Button(
-        onClick = onResumeScreensaver,
-        modifier =
-          Modifier.weight(1f)
-            .height(48.dp)
-            .scale(resumeScale)
-            .columnFocusable(key = "resume_screensaver_button", focusRequester = resumeFocusRequester)
-            .onFocusChanged { resumeFocused = it.isFocused || it.hasFocus }
-            .testTag("resume_screensaver_button"),
-        shape = RoundedCornerShape(12.dp),
-        border = if (resumeFocused) BorderStroke(3.dp, BrightGold) else null,
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = accentColor,
-            contentColor = ObsidianBlack,
-          ),
-      ) {
-        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-          text = "Resume Screensaver",
-          fontWeight = FontWeight.SemiBold,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
+      Icon(imageVector = Icons.Rounded.Refresh, contentDescription = null, tint = accentColor)
+      Spacer(modifier = Modifier.width(6.dp))
+      Text(
+        text = "Refresh Weather",
+        color = SoftFrostText,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
+
+    Text(
+      text =
+        "Weather updates automatically (every 20m, 7-day hourly). Use Refresh Weather anytime to pull the latest conditions now or reload if data looks missing.",
+      style = MaterialTheme.typography.labelSmall,
+      color = SoftFrostText.copy(alpha = 0.78f),
+      modifier = Modifier.testTag("refresh_weather_helper_text"),
+    )
 
     Text(
       text = "Forecast Data: Open-Meteo & NOAA/NWS Live Alerts",
       style = MaterialTheme.typography.labelSmall,
       color = SoftFrostText.copy(alpha = 0.68f),
+      modifier = Modifier.testTag("forecast_data_attribution_text"),
     )
   }
 }

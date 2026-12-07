@@ -379,4 +379,139 @@ class ExampleUnitTest {
       com.example.ui.components.computeFaceHoldDurationMs(doubleNextHold = true),
     )
   }
+
+  @Test
+  fun `selective open-meteo query omits disabled panels and trims forecast days`() {
+    val minimal =
+      UserSettings(
+        show7DayForecast = false,
+        showBottomBarTemp24h = false,
+        showBottomBarPrecipitation = false,
+        showBottomBarWind = false,
+        showBottomBarAirQuality = false,
+        showSevereWeatherAlerts = false,
+      )
+    assertEquals(null, com.example.data.repository.buildOpenMeteoHourlyParam(minimal))
+    assertEquals(
+      "temperature_2m_max,temperature_2m_min,sunrise,sunset",
+      com.example.data.repository.buildOpenMeteoDailyParam(include7DayForecast = false),
+    )
+    assertEquals(
+      1,
+      com.example.data.repository.resolveOpenMeteoForecastDays(minimal, include7DayForecast = false),
+    )
+
+    val bottomBarOnly = minimal.copy(showBottomBarPrecipitation = true)
+    assertEquals("precipitation_probability", com.example.data.repository.buildOpenMeteoHourlyParam(bottomBarOnly))
+    assertEquals(
+      2,
+      com.example.data.repository.resolveOpenMeteoForecastDays(bottomBarOnly, include7DayForecast = false),
+    )
+
+    val sevenDayEnabled = minimal.copy(show7DayForecast = true)
+    assertEquals(
+      8,
+      com.example.data.repository.resolveOpenMeteoForecastDays(sevenDayEnabled, include7DayForecast = true),
+    )
+    assertTrue(
+      com.example.data.repository.buildOpenMeteoDailyParam(include7DayForecast = true)
+        .contains("precipitation_probability_max")
+    )
+  }
+
+  @Test
+  fun `city cache planner enforces 20m core cadence, 1h 7-day cadence, and immediate fetch on toggle-on`() {
+    val allEnabled = UserSettings()
+    val t0 = 1_000_000_000L
+    val dummySnapshot =
+      com.example.data.model.WeatherSnapshot(
+        locationName = "Mountain View",
+        latitude = allEnabled.latitude,
+        longitude = allEnabled.longitude,
+        currentTemp = 68,
+        feelsLikeTemp = 68,
+        todayHighTemp = 72,
+        todayLowTemp = 54,
+        humidityPercent = 45,
+        windSpeed = 8,
+        windUnitLabel = "mph",
+        tempUnit = allEnabled.temperatureUnit,
+        currentCondition = WeatherCondition.SUNNY,
+        hourlySlots = emptyList(),
+        dailyForecasts = emptyList(),
+        fetchedAtEpochMs = t0,
+      )
+    val warmEntry =
+      com.example.data.repository.CityWeatherCacheEntry(
+        snapshot = dummySnapshot,
+        lastCoreFetchEpochMs = t0,
+        last7DayFetchEpochMs = t0,
+        includedTemp24h = true,
+        includedPrecip12h = true,
+        includedWind12h = true,
+        includedAirQuality = true,
+        includedSevereAlerts = true,
+        has7DayData = true,
+      )
+
+    // Auto-rotate 2 minutes later hits cache with zero network calls
+    val twoMinutesLater =
+      com.example.data.repository.planCityFetch(
+        cachedEntry = warmEntry,
+        settings = allEnabled,
+        trigger = com.example.data.repository.WeatherRefreshTrigger.AUTO_OR_CACHE,
+        nowMs = t0 + 2 * 60_000L,
+      )
+    assertFalse(twoMinutesLater.needsNetworkCall)
+
+    // Scheduled 20m tick refreshes core, AQI, alerts — skips 7-day until 1 hour passes
+    val at20m =
+      com.example.data.repository.planCityFetch(
+        cachedEntry = warmEntry,
+        settings = allEnabled,
+        trigger = com.example.data.repository.WeatherRefreshTrigger.SCHEDULED_20M,
+        nowMs = t0 + 20 * 60_000L,
+      )
+    assertTrue(at20m.fetchCoreForecast)
+    assertTrue(at20m.fetchAirQuality)
+    assertTrue(at20m.fetchAlerts)
+    assertFalse(at20m.fetch7DayForecast)
+
+    // Scheduled tick at 60m refreshes 7-day forecast too
+    val at60m =
+      com.example.data.repository.planCityFetch(
+        cachedEntry = warmEntry,
+        settings = allEnabled,
+        trigger = com.example.data.repository.WeatherRefreshTrigger.SCHEDULED_20M,
+        nowMs = t0 + 60 * 60_000L,
+      )
+    assertTrue(at60m.fetch7DayForecast)
+
+    // Toggling Air Quality back ON when it wasn't previously fetched triggers an AQI-only fetch
+    val withoutAqiEntry = warmEntry.copy(includedAirQuality = false)
+    val aqiToggledOn =
+      com.example.data.repository.planCityFetch(
+        cachedEntry = withoutAqiEntry,
+        settings = allEnabled,
+        trigger = com.example.data.repository.WeatherRefreshTrigger.AUTO_OR_CACHE,
+        nowMs = t0 + 5 * 60_000L,
+      )
+    assertFalse(aqiToggledOn.fetchCoreForecast)
+    assertFalse(aqiToggledOn.fetch7DayForecast)
+    assertFalse(aqiToggledOn.fetchAlerts)
+    assertTrue(aqiToggledOn.fetchAirQuality)
+
+    // Manual Refresh Weather forces everything currently enabled
+    val manual =
+      com.example.data.repository.planCityFetch(
+        cachedEntry = warmEntry,
+        settings = allEnabled,
+        trigger = com.example.data.repository.WeatherRefreshTrigger.MANUAL_FULL,
+        nowMs = t0 + 10_000L,
+      )
+    assertTrue(manual.fetchCoreForecast)
+    assertTrue(manual.fetch7DayForecast)
+    assertTrue(manual.fetchAirQuality)
+    assertTrue(manual.fetchAlerts)
+  }
 }

@@ -1,6 +1,7 @@
 # PlasmaGuard Weather Release Notes
 
 ## Latest Updates
+- Added built-in data optimization: per-city caching across saved locations (all cities synced every 20 minutes, 7-day forecast refreshed hourly), HTTP conditional caching, skipping API requests for hidden panels with immediate refresh when toggled on, and removed the redundant Resume Screensaver button in favor of an auto-refresh helper note under Refresh Weather.
 - Reordered Display Panels & Alerts so the active advisory summary and renamed **Severe Alerts Ticker Speed** controls appear directly beneath the 7-Day and Severe Alerts toggles above the Bottom Bar section.
 - Fixed D-Pad Up and Down focus navigation in Settings so moving vertically stays inside the left or right column and only crosses the center divider on D-Pad Left or Right.
 - Upgraded the scrolling severe weather banner to pre-rendered GPU image tiles with viewport culling, draw-time Rainbow color tinting, single-hitch frame smoothing, pixel-aligned scroll speeds, and a new Alert Ticker Speed setting (Slow, Normal, Fast).

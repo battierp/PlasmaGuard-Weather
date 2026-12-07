@@ -9,6 +9,7 @@ import com.example.data.model.HourlyMetricSlot
 import com.example.data.model.HourlySlot
 import com.example.data.model.OpenMeteoAirQualityResponse
 import com.example.data.model.OpenMeteoForecastResponse
+import com.example.data.model.TemperatureUnit
 import com.example.data.model.WeatherAlert
 import com.example.data.model.WeatherCondition
 import com.example.data.model.WeatherSnapshot
@@ -16,19 +17,164 @@ import com.example.data.model.WindSpeedUnit
 import com.example.data.remote.NetworkModule
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
+const val CORE_WEATHER_REFRESH_INTERVAL_MS = 20L * 60L * 1000L
+const val SEVEN_DAY_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
+
+enum class WeatherRefreshTrigger {
+  AUTO_OR_CACHE,
+  SCHEDULED_20M,
+  MANUAL_FULL,
+}
+
+data class CityCacheKey(
+  val latKey: Long,
+  val lonKey: Long,
+  val tempUnit: TemperatureUnit,
+  val windUnit: WindSpeedUnit,
+) {
+  companion object {
+    fun from(latitude: Double, longitude: Double, tempUnit: TemperatureUnit, windUnit: WindSpeedUnit): CityCacheKey =
+      CityCacheKey(
+        latKey = (latitude * 10_000.0).roundToLong(),
+        lonKey = (longitude * 10_000.0).roundToLong(),
+        tempUnit = tempUnit,
+        windUnit = windUnit,
+      )
+  }
+}
+
+data class CityWeatherCacheEntry(
+  val snapshot: WeatherSnapshot,
+  val lastCoreFetchEpochMs: Long,
+  val last7DayFetchEpochMs: Long?,
+  val includedTemp24h: Boolean,
+  val includedPrecip12h: Boolean,
+  val includedWind12h: Boolean,
+  val includedAirQuality: Boolean,
+  val includedSevereAlerts: Boolean,
+  val has7DayData: Boolean,
+)
+
+data class CityFetchPlan(
+  val fetchCoreForecast: Boolean,
+  val fetch7DayForecast: Boolean,
+  val fetchAirQuality: Boolean,
+  val fetchAlerts: Boolean,
+) {
+  val needsNetworkCall: Boolean
+    get() = fetchCoreForecast || fetchAirQuality || fetchAlerts
+}
+
+fun buildOpenMeteoHourlyParam(settings: UserSettings): String? {
+  val fields = LinkedHashSet<String>()
+  if (settings.showBottomBarTemp24h) {
+    fields += "temperature_2m"
+    fields += "weather_code"
+    fields += "is_day"
+  }
+  if (settings.showBottomBarPrecipitation) {
+    fields += "precipitation_probability"
+  }
+  if (settings.showBottomBarWind) {
+    fields += "wind_speed_10m"
+    fields += "wind_direction_10m"
+    fields += "wind_gusts_10m"
+  }
+  if (settings.showSevereWeatherAlerts) {
+    fields += "weather_code"
+  }
+  return if (fields.isEmpty()) null else fields.joinToString(",")
+}
+
+fun buildOpenMeteoDailyParam(include7DayForecast: Boolean): String =
+  if (include7DayForecast) {
+    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
+  } else {
+    "temperature_2m_max,temperature_2m_min,sunrise,sunset"
+  }
+
+fun resolveOpenMeteoForecastDays(settings: UserSettings, include7DayForecast: Boolean): Int =
+  when {
+    include7DayForecast -> 8
+    settings.showBottomBar || settings.showSevereWeatherAlerts -> 2
+    else -> 1
+  }
+
+fun planCityFetch(
+  cachedEntry: CityWeatherCacheEntry?,
+  settings: UserSettings,
+  trigger: WeatherRefreshTrigger,
+  nowMs: Long,
+): CityFetchPlan {
+  val coreExpired =
+    cachedEntry == null ||
+      trigger != WeatherRefreshTrigger.AUTO_OR_CACHE ||
+      (nowMs - cachedEntry.lastCoreFetchEpochMs) >= CORE_WEATHER_REFRESH_INTERVAL_MS
+
+  val sevenDayExpired =
+    settings.show7DayForecast &&
+      (trigger == WeatherRefreshTrigger.MANUAL_FULL ||
+        cachedEntry == null ||
+        !cachedEntry.has7DayData ||
+        cachedEntry.last7DayFetchEpochMs == null ||
+        (nowMs - cachedEntry.last7DayFetchEpochMs) >= SEVEN_DAY_REFRESH_INTERVAL_MS)
+
+  val missingHourlyFields =
+    cachedEntry == null ||
+      (settings.showBottomBarTemp24h && !cachedEntry.includedTemp24h) ||
+      (settings.showBottomBarPrecipitation && !cachedEntry.includedPrecip12h) ||
+      (settings.showBottomBarWind && !cachedEntry.includedWind12h) ||
+      (settings.showSevereWeatherAlerts && !cachedEntry.includedSevereAlerts)
+
+  val fetchCoreForecast = coreExpired || sevenDayExpired || missingHourlyFields
+  val fetch7DayForecast = sevenDayExpired
+  val fetchAirQuality =
+    settings.showBottomBarAirQuality &&
+      (coreExpired || !cachedEntry!!.includedAirQuality)
+  val fetchAlerts =
+    settings.showSevereWeatherAlerts &&
+      (coreExpired || !cachedEntry!!.includedSevereAlerts)
+
+  return CityFetchPlan(
+    fetchCoreForecast = fetchCoreForecast,
+    fetch7DayForecast = fetch7DayForecast,
+    fetchAirQuality = fetchAirQuality,
+    fetchAlerts = fetchAlerts,
+  )
+}
+
 class WeatherRepository(
   private val prefsRepo: UserPreferencesRepository,
 ) {
   val settingsFlow: Flow<UserSettings> = prefsRepo.settingsFlow
+  private val cityCache = ConcurrentHashMap<CityCacheKey, CityWeatherCacheEntry>()
 
-  suspend fun getWeather(settings: UserSettings): Result<WeatherSnapshot> =
+  fun getMemoryCachedSnapshot(settings: UserSettings): WeatherSnapshot? {
+    val key =
+      CityCacheKey.from(
+        latitude = settings.latitude,
+        longitude = settings.longitude,
+        tempUnit = settings.temperatureUnit,
+        windUnit = settings.windSpeedUnit,
+      )
+    val entry = cityCache[key] ?: return null
+    return applyVisibilityFilters(entry.snapshot, settings)
+  }
+
+  suspend fun getWeather(
+    settings: UserSettings,
+    trigger: WeatherRefreshTrigger = WeatherRefreshTrigger.AUTO_OR_CACHE,
+    persistSnapshot: Boolean = true,
+  ): Result<WeatherSnapshot> =
     withContext(Dispatchers.IO) {
       try {
         val activeSettings =
@@ -54,47 +200,245 @@ class WeatherRepository(
           }
 
         val windUnit = activeSettings.windSpeedUnit
-        val (forecastPair, airQuality) =
+        val cacheKey =
+          CityCacheKey.from(
+            latitude = activeSettings.latitude,
+            longitude = activeSettings.longitude,
+            tempUnit = activeSettings.temperatureUnit,
+            windUnit = windUnit,
+          )
+        val cachedEntry = cityCache[cacheKey]
+        val nowMs = System.currentTimeMillis()
+        val plan =
+          planCityFetch(
+            cachedEntry = cachedEntry,
+            settings = activeSettings,
+            trigger = trigger,
+            nowMs = nowMs,
+          )
+
+        if (!plan.needsNetworkCall && cachedEntry != null) {
+          val filtered = applyVisibilityFilters(cachedEntry.snapshot, activeSettings)
+          if (persistSnapshot) {
+            prefsRepo.saveCachedWeather(filtered)
+          }
+          return@withContext Result.success(filtered)
+        }
+
+        val (forecastResponse, nwsAlerts, airQualityResponse) =
           coroutineScope {
-            val forecastDeferred = async {
-              NetworkModule.forecastApi.getForecast(
-                latitude = activeSettings.latitude,
-                longitude = activeSettings.longitude,
-                temperatureUnit = activeSettings.temperatureUnit.apiParam,
-                windSpeedUnit = windUnit.apiParam,
-              )
-            }
-            val alertsDeferred = async {
-              if (activeSettings.showSevereWeatherAlerts) {
-                fetchNwsAlerts(activeSettings.latitude, activeSettings.longitude)
+            val forecastDeferred =
+              if (plan.fetchCoreForecast) {
+                async {
+                  NetworkModule.forecastApi.getForecast(
+                    latitude = activeSettings.latitude,
+                    longitude = activeSettings.longitude,
+                    hourly = buildOpenMeteoHourlyParam(activeSettings),
+                    daily = buildOpenMeteoDailyParam(plan.fetch7DayForecast),
+                    temperatureUnit = activeSettings.temperatureUnit.apiParam,
+                    windSpeedUnit = windUnit.apiParam,
+                    forecastDays = resolveOpenMeteoForecastDays(activeSettings, plan.fetch7DayForecast),
+                  )
+                }
               } else {
-                emptyList()
+                null
               }
-            }
-            val airQualityDeferred = async {
-              runCatching {
-                NetworkModule.airQualityApi.getAirQuality(
-                  latitude = activeSettings.latitude,
-                  longitude = activeSettings.longitude,
-                )
-              }.getOrNull()
-            }
-            (forecastDeferred.await() to alertsDeferred.await()) to airQualityDeferred.await()
+            val alertsDeferred =
+              if (plan.fetchAlerts) {
+                async { fetchNwsAlerts(activeSettings.latitude, activeSettings.longitude) }
+              } else {
+                null
+              }
+            val airQualityDeferred =
+              if (plan.fetchAirQuality) {
+                async {
+                  runCatching {
+                    NetworkModule.airQualityApi.getAirQuality(
+                      latitude = activeSettings.latitude,
+                      longitude = activeSettings.longitude,
+                    )
+                  }.getOrNull()
+                }
+              } else {
+                null
+              }
+            Triple(
+              forecastDeferred?.await(),
+              alertsDeferred?.await(),
+              airQualityDeferred?.await(),
+            )
           }
 
-        val (response, nwsAlerts) = forecastPair
-        val snapshot = mapToSnapshot(response, airQuality, activeSettings, windUnit, nwsAlerts)
-        prefsRepo.saveCachedWeather(snapshot)
-        Result.success(snapshot)
+        val updatedTimeMs = System.currentTimeMillis()
+        val fullSnapshot =
+          if (forecastResponse != null) {
+            val mapped =
+              mapToSnapshot(
+                response = forecastResponse,
+                airQuality = airQualityResponse,
+                settings = activeSettings,
+                windUnit = windUnit,
+                nwsAlerts = nwsAlerts ?: cachedEntry?.snapshot?.alerts.orEmpty(),
+              )
+            val preservedDaily =
+              if (plan.fetch7DayForecast) mapped.dailyForecasts
+              else cachedEntry?.snapshot?.dailyForecasts.orEmpty()
+            val preservedNext12Hours =
+              if (!plan.fetchAirQuality && cachedEntry != null && activeSettings.showBottomBarAirQuality) {
+                mergeAirQualityFromExisting(mapped.next12Hours, cachedEntry.snapshot.next12Hours)
+              } else {
+                mapped.next12Hours
+              }
+            mapped.copy(
+              dailyForecasts = preservedDaily,
+              next12Hours = preservedNext12Hours,
+            )
+          } else {
+            val base = cachedEntry?.snapshot ?: error("Missing cached forecast for partial merge")
+            val mergedNext12 =
+              if (plan.fetchAirQuality && airQualityResponse != null) {
+                mergeAirQualityResponse(base.next12Hours, airQualityResponse)
+              } else {
+                base.next12Hours
+              }
+            val mergedAlerts =
+              when {
+                !activeSettings.showSevereWeatherAlerts -> emptyList()
+                plan.fetchAlerts -> nwsAlerts.orEmpty()
+                else -> base.alerts
+              }
+            base.copy(
+              next12Hours = mergedNext12,
+              alerts = mergedAlerts,
+              fetchedAtEpochMs = updatedTimeMs,
+              isCached = false,
+            )
+          }
+
+        val updatedEntry =
+          CityWeatherCacheEntry(
+            snapshot = fullSnapshot,
+            lastCoreFetchEpochMs =
+              if (plan.fetchCoreForecast) updatedTimeMs
+              else cachedEntry?.lastCoreFetchEpochMs ?: updatedTimeMs,
+            last7DayFetchEpochMs =
+              when {
+                plan.fetch7DayForecast -> updatedTimeMs
+                else -> cachedEntry?.last7DayFetchEpochMs
+              },
+            includedTemp24h =
+              if (plan.fetchCoreForecast) activeSettings.showBottomBarTemp24h
+              else cachedEntry?.includedTemp24h ?: activeSettings.showBottomBarTemp24h,
+            includedPrecip12h =
+              if (plan.fetchCoreForecast) activeSettings.showBottomBarPrecipitation
+              else cachedEntry?.includedPrecip12h ?: activeSettings.showBottomBarPrecipitation,
+            includedWind12h =
+              if (plan.fetchCoreForecast) activeSettings.showBottomBarWind
+              else cachedEntry?.includedWind12h ?: activeSettings.showBottomBarWind,
+            includedAirQuality =
+              if (plan.fetchAirQuality) (airQualityResponse != null)
+              else (cachedEntry?.includedAirQuality ?: false) && activeSettings.showBottomBarAirQuality,
+            includedSevereAlerts =
+              if (plan.fetchAlerts) true
+              else (cachedEntry?.includedSevereAlerts ?: false) && activeSettings.showSevereWeatherAlerts,
+            has7DayData =
+              when {
+                plan.fetch7DayForecast -> fullSnapshot.dailyForecasts.isNotEmpty()
+                else -> cachedEntry?.has7DayData ?: false
+              },
+          )
+        cityCache[cacheKey] = updatedEntry
+
+        val visibleSnapshot = applyVisibilityFilters(fullSnapshot, activeSettings)
+        if (persistSnapshot) {
+          prefsRepo.saveCachedWeather(visibleSnapshot)
+        }
+        Result.success(visibleSnapshot)
       } catch (e: Exception) {
-        val cached = prefsRepo.loadCachedWeather()
-        if (cached != null) {
-          Result.success(cached)
+        val memoryFallback = getMemoryCachedSnapshot(settings)
+        if (memoryFallback != null) {
+          Result.success(memoryFallback.copy(isCached = true))
         } else {
-          Result.failure(e)
+          val cached = prefsRepo.loadCachedWeather()
+          if (cached != null) {
+            Result.success(applyVisibilityFilters(cached, settings))
+          } else {
+            Result.failure(e)
+          }
         }
       }
     }
+
+  suspend fun refreshOtherSavedLocations(
+    settings: UserSettings,
+    trigger: WeatherRefreshTrigger,
+  ) {
+    val others =
+      settings.savedLocations.filterNot { loc ->
+        loc.matches(settings.latitude, settings.longitude)
+      }
+    for (loc in others) {
+      getWeather(
+        settings =
+          settings.copy(
+            cityName = loc.shortLabel,
+            latitude = loc.latitude,
+            longitude = loc.longitude,
+            hasExplicitLocation = true,
+          ),
+        trigger = trigger,
+        persistSnapshot = false,
+      )
+    }
+  }
+
+  private fun applyVisibilityFilters(snapshot: WeatherSnapshot, settings: UserSettings): WeatherSnapshot =
+    snapshot.copy(
+      locationName = settings.cityName,
+      dailyForecasts = if (settings.show7DayForecast) snapshot.dailyForecasts else emptyList(),
+      alerts = if (settings.showSevereWeatherAlerts) snapshot.alerts else emptyList(),
+    )
+
+  private fun mergeAirQualityFromExisting(
+    target: List<HourlyMetricSlot>,
+    previous: List<HourlyMetricSlot>,
+  ): List<HourlyMetricSlot> {
+    if (previous.isEmpty()) return target
+    val byHourMin = previous.associateBy { it.hour24 to it.minute }
+    return target.map { slot ->
+      slot.copy(usAqi = byHourMin[slot.hour24 to slot.minute]?.usAqi ?: slot.usAqi)
+    }
+  }
+
+  private fun mergeAirQualityResponse(
+    target: List<HourlyMetricSlot>,
+    airQuality: OpenMeteoAirQualityResponse,
+  ): List<HourlyMetricSlot> {
+    val aqTimes = airQuality.hourly?.time.orEmpty()
+    val aqValues = airQuality.hourly?.usAqi.orEmpty()
+    if (aqTimes.isEmpty() || aqValues.isEmpty()) return target
+    if (target.isEmpty()) {
+      return aqTimes.take(12).mapIndexed { idx, timeKey ->
+        val (hour24, minute) = parseHourMinute(timeKey)
+        HourlyMetricSlot(
+          hour24 = hour24,
+          minute = minute,
+          precipProbability = 0,
+          windSpeed = 0,
+          usAqi = aqValues.getOrNull(idx),
+        )
+      }
+    }
+    val byHourMin =
+      buildMap {
+        aqTimes.forEachIndexed { idx, timeKey ->
+          put(parseHourMinute(timeKey), aqValues.getOrNull(idx))
+        }
+      }
+    return target.map { slot ->
+      slot.copy(usAqi = byHourMin[slot.hour24 to slot.minute] ?: slot.usAqi)
+    }
+  }
 
   private suspend fun fetchNwsAlerts(latitude: Double, longitude: Double): List<WeatherAlert> =
     runCatching {
@@ -223,30 +567,58 @@ class WeatherRepository(
     val windSpeedNow = current.windSpeed10m?.roundToInt() ?: 0
     val windGustsNow = current.windGusts10m?.roundToInt() ?: 0
     val startIdx12h = (currentHourIdx + 1).coerceAtMost((hourlyTimes.size - 1).coerceAtLeast(0))
-    val next12Hours = buildList {
-      var offset = 0
-      while (size < 12 && (startIdx12h + offset) < hourlyTimes.size) {
-        val i = startIdx12h + offset
-        val timeStr = hourlyTimes[i]
-        val (hour24, minute) = parseHourMinute(timeStr)
-        val precip = hourlyPrecip.getOrNull(i) ?: 0
-        val wSpeed = hourlyWindSpeed.getOrNull(i)?.roundToInt() ?: windSpeedNow
-        val wGusts = hourlyWindGusts.getOrNull(i)?.roundToInt() ?: windGustsNow
-        val wDir = hourlyWindDir.getOrNull(i) ?: 0
-        add(
-          HourlyMetricSlot(
-            hour24 = hour24,
-            minute = minute,
-            precipProbability = precip.coerceIn(0, 100),
-            windSpeed = wSpeed.coerceAtLeast(0),
-            windGusts = wGusts.coerceAtLeast(0),
-            windDirectionDeg = wDir,
-            usAqi = aqiByTime[timeStr],
-          )
-        )
-        offset += 1
+    val next12Hours =
+      if (hourlyTimes.isNotEmpty()) {
+        buildList {
+          var offset = 0
+          while (size < 12 && (startIdx12h + offset) < hourlyTimes.size) {
+            val i = startIdx12h + offset
+            val timeStr = hourlyTimes[i]
+            val (hour24, minute) = parseHourMinute(timeStr)
+            val precip = hourlyPrecip.getOrNull(i) ?: 0
+            val wSpeed = hourlyWindSpeed.getOrNull(i)?.roundToInt() ?: windSpeedNow
+            val wGusts = hourlyWindGusts.getOrNull(i)?.roundToInt() ?: windGustsNow
+            val wDir = hourlyWindDir.getOrNull(i) ?: 0
+            add(
+              HourlyMetricSlot(
+                hour24 = hour24,
+                minute = minute,
+                precipProbability = precip.coerceIn(0, 100),
+                windSpeed = wSpeed.coerceAtLeast(0),
+                windGusts = wGusts.coerceAtLeast(0),
+                windDirectionDeg = wDir,
+                usAqi = aqiByTime[timeStr],
+              )
+            )
+            offset += 1
+          }
+        }
+      } else {
+        val aqTimes = airQuality?.hourly?.time.orEmpty()
+        val aqValues = airQuality?.hourly?.usAqi.orEmpty()
+        val aqStartIdx =
+          (aqTimes.indexOfLast { it <= currentTimeStr }.coerceAtLeast(0) + 1)
+            .coerceAtMost((aqTimes.size - 1).coerceAtLeast(0))
+        buildList {
+          var offset = 0
+          while (size < 12 && (aqStartIdx + offset) < aqTimes.size) {
+            val i = aqStartIdx + offset
+            val (hour24, minute) = parseHourMinute(aqTimes[i])
+            add(
+              HourlyMetricSlot(
+                hour24 = hour24,
+                minute = minute,
+                precipProbability = 0,
+                windSpeed = windSpeedNow.coerceAtLeast(0),
+                windGusts = windGustsNow.coerceAtLeast(0),
+                windDirectionDeg = 0,
+                usAqi = aqValues.getOrNull(i),
+              )
+            )
+            offset += 1
+          }
+        }
       }
-    }
 
     val dailyDto = response.daily
     val dailyTimes = dailyDto?.time.orEmpty()
@@ -351,12 +723,14 @@ class WeatherRepository(
   companion object {
     @Volatile private var instance: WeatherRepository? = null
 
-    fun getInstance(context: Context): WeatherRepository =
-      instance ?: synchronized(this) {
+    fun getInstance(context: Context): WeatherRepository {
+      NetworkModule.init(context)
+      return instance ?: synchronized(this) {
         instance ?: WeatherRepository(
           UserPreferencesRepository(context.applicationContext, NetworkModule.moshi)
         ).also { instance = it }
       }
+    }
   }
 }
 
