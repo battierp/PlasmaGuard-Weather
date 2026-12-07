@@ -63,12 +63,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,12 +80,23 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -322,113 +335,140 @@ fun SettingsOverlay(
         }
 
         if (useTwoColumns) {
+          val leftColumnFocusRegistry = remember { ColumnFocusRegistry() }
+          val rightColumnFocusRegistry = remember { ColumnFocusRegistry() }
+          val rowTolerancePx = with(LocalDensity.current) { 18.dp.toPx() }
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top,
           ) {
-            Column(
-              modifier = Modifier.weight(1f),
-              verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-              LocationsSectionCard(
-                settings = settings,
-                citySearchState = citySearchState,
-                accentColor = accentColor,
-                isSearchEditing = isSearchEditing,
-                searchBoxFocused = searchBoxFocused,
-                searchFieldFocused = searchFieldFocused,
-                searchBtnFocused = searchBtnFocused,
-                searchBoxFocusRequester = searchBoxFocusRequester,
-                searchFieldFocusRequester = searchFieldFocusRequester,
-                firstResultFocusRequester = firstResultFocusRequester,
-                onSearchBoxFocusChange = { searchBoxFocused = it },
-                onSearchFieldFocusChange = { focused ->
-                  searchFieldFocused = focused
-                  if (focused) searchFieldAcquiredFocus = true
-                },
-                onSearchBtnFocusChange = { searchBtnFocused = it },
-                onStartEditing = {
-                  searchFieldAcquiredFocus = false
-                  isSearchEditing = true
-                },
-                onSubmitSearch = {
-                  pendingFocusFirstResult = true
-                  searchFieldFocused = false
-                  searchFieldAcquiredFocus = false
-                  isSearchEditing = false
-                  keyboardController?.hide()
-                  onSearchSubmit()
-                },
-                onSelectCity = { city ->
-                  searchFieldFocused = false
-                  searchFieldAcquiredFocus = false
-                  isSearchEditing = false
-                  pendingFocusSearchAfterSelect = true
-                  runCatching { searchBoxFocusRequester.requestFocus() }
-                  onSelectCity(city)
-                },
-                onQueryChange = onQueryChange,
-                onSelectSavedLocation = onSelectSavedLocation,
-                onRemoveSavedLocation = onRemoveSavedLocation,
-                onToggleAutoRotateLocations = onToggleAutoRotateLocations,
-              )
+            CompositionLocalProvider(LocalColumnFocusRegistry provides leftColumnFocusRegistry) {
+              Column(
+                modifier =
+                  Modifier.weight(1f)
+                    .onGloballyPositioned { leftColumnFocusRegistry.columnCoords = it }
+                    .onSizeChanged { leftColumnFocusRegistry.columnWidthPx = it.width.toFloat() }
+                    .onPreviewKeyEvent { event ->
+                      leftColumnFocusRegistry.handleVerticalKeyEvent(
+                        event = event,
+                        rowTolerancePx = rowTolerancePx,
+                        onExitTop = { closeButtonFocusRequester.requestFocus() },
+                      )
+                    },
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+              ) {
+                LocationsSectionCard(
+                  settings = settings,
+                  citySearchState = citySearchState,
+                  accentColor = accentColor,
+                  isSearchEditing = isSearchEditing,
+                  searchBoxFocused = searchBoxFocused,
+                  searchFieldFocused = searchFieldFocused,
+                  searchBtnFocused = searchBtnFocused,
+                  searchBoxFocusRequester = searchBoxFocusRequester,
+                  searchFieldFocusRequester = searchFieldFocusRequester,
+                  firstResultFocusRequester = firstResultFocusRequester,
+                  onSearchBoxFocusChange = { searchBoxFocused = it },
+                  onSearchFieldFocusChange = { focused ->
+                    searchFieldFocused = focused
+                    if (focused) searchFieldAcquiredFocus = true
+                  },
+                  onSearchBtnFocusChange = { searchBtnFocused = it },
+                  onStartEditing = {
+                    searchFieldAcquiredFocus = false
+                    isSearchEditing = true
+                  },
+                  onSubmitSearch = {
+                    pendingFocusFirstResult = true
+                    searchFieldFocused = false
+                    searchFieldAcquiredFocus = false
+                    isSearchEditing = false
+                    keyboardController?.hide()
+                    onSearchSubmit()
+                  },
+                  onSelectCity = { city ->
+                    searchFieldFocused = false
+                    searchFieldAcquiredFocus = false
+                    isSearchEditing = false
+                    pendingFocusSearchAfterSelect = true
+                    runCatching { searchBoxFocusRequester.requestFocus() }
+                    onSelectCity(city)
+                  },
+                  onQueryChange = onQueryChange,
+                  onSelectSavedLocation = onSelectSavedLocation,
+                  onRemoveSavedLocation = onRemoveSavedLocation,
+                  onToggleAutoRotateLocations = onToggleAutoRotateLocations,
+                )
 
-              DisplayPanelsSectionCard(
-                settings = settings,
-                activeAlerts = activeAlerts,
-                accentColor = accentColor,
-                onToggle7DayForecast = onToggle7DayForecast,
-                onToggleSevereAlerts = onToggleSevereAlerts,
-                onSelectAlertTickerSpeed = onSelectAlertTickerSpeed,
-                onToggleBottomBarTemp24h = onToggleBottomBarTemp24h,
-                onToggleBottomBarPrecipitation = onToggleBottomBarPrecipitation,
-                onToggleBottomBarWind = onToggleBottomBarWind,
-                onToggleBottomBarAirQuality = onToggleBottomBarAirQuality,
-              )
+                DisplayPanelsSectionCard(
+                  settings = settings,
+                  activeAlerts = activeAlerts,
+                  accentColor = accentColor,
+                  onToggle7DayForecast = onToggle7DayForecast,
+                  onToggleSevereAlerts = onToggleSevereAlerts,
+                  onSelectAlertTickerSpeed = onSelectAlertTickerSpeed,
+                  onToggleBottomBarTemp24h = onToggleBottomBarTemp24h,
+                  onToggleBottomBarPrecipitation = onToggleBottomBarPrecipitation,
+                  onToggleBottomBarWind = onToggleBottomBarWind,
+                  onToggleBottomBarAirQuality = onToggleBottomBarAirQuality,
+                )
+              }
             }
 
-            Column(
-              modifier = Modifier.weight(1f),
-              verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-              UnitsAndClockSectionCard(
-                settings = settings,
-                accentColor = accentColor,
-                onSelectUnit = onSelectUnit,
-                onSelectWindUnit = onSelectWindUnit,
-                onToggle24Hour = onToggle24Hour,
-              )
+            CompositionLocalProvider(LocalColumnFocusRegistry provides rightColumnFocusRegistry) {
+              Column(
+                modifier =
+                  Modifier.weight(1f)
+                    .onGloballyPositioned { rightColumnFocusRegistry.columnCoords = it }
+                    .onSizeChanged { rightColumnFocusRegistry.columnWidthPx = it.width.toFloat() }
+                    .onPreviewKeyEvent { event ->
+                      rightColumnFocusRegistry.handleVerticalKeyEvent(
+                        event = event,
+                        rowTolerancePx = rowTolerancePx,
+                        onExitTop = { closeButtonFocusRequester.requestFocus() },
+                      )
+                    },
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+              ) {
+                UnitsAndClockSectionCard(
+                  settings = settings,
+                  accentColor = accentColor,
+                  onSelectUnit = onSelectUnit,
+                  onSelectWindUnit = onSelectWindUnit,
+                  onToggle24Hour = onToggle24Hour,
+                )
 
-              MotionAndShieldSectionCard(
-                settings = settings,
-                accentColor = accentColor,
-                onSelectDriftMotionMode = onSelectDriftMotionMode,
-                onSelectDriftIntensity = onSelectDriftIntensity,
-              )
+                MotionAndShieldSectionCard(
+                  settings = settings,
+                  accentColor = accentColor,
+                  onSelectDriftMotionMode = onSelectDriftMotionMode,
+                  onSelectDriftIntensity = onSelectDriftIntensity,
+                )
 
-              AppearanceSectionCard(
-                selectedOption = settings.textColorOption,
-                accentColor = accentColor,
-                onSelectTextColor = onSelectTextColor,
-              )
+                AppearanceSectionCard(
+                  selectedOption = settings.textColorOption,
+                  accentColor = accentColor,
+                  onSelectTextColor = onSelectTextColor,
+                )
 
-              QuickActionsRow(
-                accentColor = accentColor,
-                onRefreshWeather = onRefreshWeather,
-                onResumeScreensaver = {
-                  keyboardController?.hide()
-                  onDismiss()
-                },
-              )
+                QuickActionsRow(
+                  accentColor = accentColor,
+                  onRefreshWeather = onRefreshWeather,
+                  onResumeScreensaver = {
+                    keyboardController?.hide()
+                    onDismiss()
+                  },
+                )
 
-              AppUpdatesSectionCard(
-                accentColor = accentColor,
-                appUpdateState = appUpdateState,
-                onCheckForAppUpdate = onCheckForAppUpdate,
-                onDownloadAndInstallUpdate = onDownloadAndInstallUpdate,
-                onConsumeAutoInstallLaunch = onConsumeAutoInstallLaunch,
-              )
+                AppUpdatesSectionCard(
+                  accentColor = accentColor,
+                  appUpdateState = appUpdateState,
+                  onCheckForAppUpdate = onCheckForAppUpdate,
+                  onDownloadAndInstallUpdate = onDownloadAndInstallUpdate,
+                  onConsumeAutoInstallLaunch = onConsumeAutoInstallLaunch,
+                )
+              }
             }
           }
         } else {
@@ -605,6 +645,12 @@ private fun LocationsSectionCard(
           modifier =
             Modifier.matchParentSize()
               .clip(RoundedCornerShape(12.dp))
+              .columnFocusable(
+                key = "city_search_box",
+                focusRequester = searchBoxFocusRequester,
+                enabled = !isSearchEditing,
+                attachFocusRequester = false,
+              )
               .focusRequester(searchBoxFocusRequester)
               .focusProperties { canFocus = !searchFieldFocused }
               .onFocusChanged { onSearchBoxFocusChange(it.isFocused) }
@@ -638,6 +684,12 @@ private fun LocationsSectionCard(
               readOnly = !isSearchEditing,
               modifier =
                 Modifier.fillMaxWidth()
+                  .columnFocusable(
+                    key = "city_search_field",
+                    focusRequester = searchFieldFocusRequester,
+                    enabled = isSearchEditing,
+                    attachFocusRequester = false,
+                  )
                   .focusRequester(searchFieldFocusRequester)
                   .onFocusChanged { focusState ->
                     onSearchFieldFocusChange(focusState.isFocused || focusState.hasFocus)
@@ -677,6 +729,7 @@ private fun LocationsSectionCard(
           targetValue = if (searchBtnFocused) 1.06f else 1f,
           label = "search_btn_scale",
         )
+      val searchBtnFocusRequester = remember { FocusRequester() }
       Button(
         onClick = {
           if (!citySearchState.isSearching) onSubmitSearch()
@@ -684,6 +737,7 @@ private fun LocationsSectionCard(
         modifier =
           Modifier.height(50.dp)
             .scale(searchBtnScale)
+            .columnFocusable(key = "city_search_button", focusRequester = searchBtnFocusRequester)
             .onFocusChanged { onSearchBtnFocusChange(it.isFocused || it.hasFocus) }
             .testTag("city_search_button"),
         shape = RoundedCornerShape(12.dp),
@@ -734,6 +788,9 @@ private fun LocationsSectionCard(
         )
         citySearchState.results.take(5).forEachIndexed { index, city ->
           var focused by remember { mutableStateOf(false) }
+          val resultRequester =
+            if (index == 0) firstResultFocusRequester
+            else remember(index) { FocusRequester() }
           Row(
             modifier =
               Modifier.fillMaxWidth()
@@ -744,6 +801,11 @@ private fun LocationsSectionCard(
                   width = if (focused) 3.dp else 0.dp,
                   color = if (focused) BrightGold else Color.Transparent,
                   shape = RoundedCornerShape(10.dp),
+                )
+                .columnFocusable(
+                  key = "city_result_$index",
+                  focusRequester = resultRequester,
+                  attachFocusRequester = index != 0,
                 )
                 .then(if (index == 0) Modifier.focusRequester(firstResultFocusRequester) else Modifier)
                 .onFocusChanged { focused = it.isFocused }
@@ -1156,6 +1218,7 @@ private fun QuickActionsRow(
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       var refreshFocused by remember { mutableStateOf(false) }
+      val refreshFocusRequester = remember { FocusRequester() }
       val refreshScale by
         animateFloatAsState(
           targetValue = if (refreshFocused) 1.04f else 1f,
@@ -1167,6 +1230,7 @@ private fun QuickActionsRow(
           Modifier.weight(1f)
             .height(48.dp)
             .scale(refreshScale)
+            .columnFocusable(key = "refresh_weather_button", focusRequester = refreshFocusRequester)
             .onFocusChanged { refreshFocused = it.isFocused || it.hasFocus }
             .testTag("refresh_weather_button"),
         shape = RoundedCornerShape(12.dp),
@@ -1193,6 +1257,7 @@ private fun QuickActionsRow(
       }
 
       var resumeFocused by remember { mutableStateOf(false) }
+      val resumeFocusRequester = remember { FocusRequester() }
       val resumeScale by
         animateFloatAsState(
           targetValue = if (resumeFocused) 1.04f else 1f,
@@ -1204,6 +1269,7 @@ private fun QuickActionsRow(
           Modifier.weight(1f)
             .height(48.dp)
             .scale(resumeScale)
+            .columnFocusable(key = "resume_screensaver_button", focusRequester = resumeFocusRequester)
             .onFocusChanged { resumeFocused = it.isFocused || it.hasFocus }
             .testTag("resume_screensaver_button"),
         shape = RoundedCornerShape(12.dp),
@@ -1464,6 +1530,11 @@ private fun AppUpdatesSectionCard(
         modifier =
           Modifier.height(48.dp)
             .scale(checkScale)
+            .columnFocusable(
+              key = "check_app_update_button",
+              focusRequester = checkUpdateFocusRequester,
+              attachFocusRequester = false,
+            )
             .focusRequester(checkUpdateFocusRequester)
             .onFocusChanged { checkFocused = it.isFocused || it.hasFocus }
             .testTag("check_app_update_button"),
@@ -1524,6 +1595,11 @@ private fun AppUpdatesSectionCard(
           modifier =
             Modifier.height(48.dp)
               .scale(installNowScale)
+              .columnFocusable(
+                key = "download_install_update_button",
+                focusRequester = downloadUpdateFocusRequester,
+                attachFocusRequester = false,
+              )
               .focusRequester(downloadUpdateFocusRequester)
               .onFocusChanged { installNowFocused = it.isFocused || it.hasFocus }
               .testTag("download_install_update_button"),
@@ -1567,6 +1643,11 @@ private fun AppUpdatesSectionCard(
           modifier =
             Modifier.height(48.dp)
               .scale(permScale)
+              .columnFocusable(
+                key = "grant_install_permission_button",
+                focusRequester = grantPermissionFocusRequester,
+                attachFocusRequester = false,
+              )
               .focusRequester(grantPermissionFocusRequester)
               .onFocusChanged { permFocused = it.isFocused || it.hasFocus }
               .testTag("grant_install_permission_button"),
@@ -1613,6 +1694,11 @@ private fun AppUpdatesSectionCard(
           modifier =
             Modifier.height(48.dp)
               .scale(installScale)
+              .columnFocusable(
+                key = "install_downloaded_apk_button",
+                focusRequester = installApkFocusRequester,
+                attachFocusRequester = false,
+              )
               .focusRequester(installApkFocusRequester)
               .onFocusChanged { installFocused = it.isFocused || it.hasFocus }
               .testTag("install_downloaded_apk_button"),
@@ -1673,6 +1759,9 @@ private fun SavedLocationPill(
       else -> SubtleOutline
     }
 
+  val selectFocusRequester = remember(location.latitude, location.longitude) { FocusRequester() }
+  val removeFocusRequester = remember(location.latitude, location.longitude) { FocusRequester() }
+
   Surface(
     modifier = Modifier.scale(pillScale),
     shape = RoundedCornerShape(12.dp),
@@ -1689,6 +1778,10 @@ private fun SavedLocationPill(
               width = if (selectFocused) 3.dp else 0.dp,
               color = if (selectFocused) BrightGold else Color.Transparent,
               shape = RoundedCornerShape(12.dp),
+            )
+            .columnFocusable(
+              key = "saved_select_${location.latitude}_${location.longitude}",
+              focusRequester = selectFocusRequester,
             )
             .onFocusChanged { selectFocused = it.isFocused }
             .clickable(onClick = onSelect)
@@ -1723,6 +1816,10 @@ private fun SavedLocationPill(
                 width = if (removeFocused) 3.dp else 0.dp,
                 color = if (removeFocused) BrightGold else Color.Transparent,
                 shape = CircleShape,
+              )
+              .columnFocusable(
+                key = "saved_remove_${location.latitude}_${location.longitude}",
+                focusRequester = removeFocusRequester,
               )
               .onFocusChanged { removeFocused = it.isFocused || it.hasFocus }
               .testTag("remove_saved_location_button"),
@@ -1768,6 +1865,7 @@ private fun TvSelectableChip(
   onClick: () -> Unit,
 ) {
   var focused by remember { mutableStateOf(false) }
+  val chipFocusRequester = remember(testTag) { FocusRequester() }
   val scale by animateFloatAsState(targetValue = if (focused) 1.03f else 1f, label = "chip_scale")
   val bgColor by
     animateColorAsState(
@@ -1793,6 +1891,7 @@ private fun TvSelectableChip(
         .scale(scale)
         .defaultMinSize(minHeight = 48.dp)
         .clip(RoundedCornerShape(12.dp))
+        .columnFocusable(key = testTag, focusRequester = chipFocusRequester)
         .onFocusChanged { focused = it.isFocused }
         .clickable(onClick = onClick)
         .testTag(testTag),
@@ -1937,12 +2036,14 @@ private fun TextColorDropdown(
     val contentPlaceables =
       subcompose("content") {
         Box(modifier = Modifier.width(dropdownWidth)) {
+          val dropdownFocusRequester = remember { FocusRequester() }
           Surface(
             modifier =
               Modifier.width(dropdownWidth)
                 .scale(dropdownScale)
                 .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(12.dp))
+                .columnFocusable(key = "text_color_dropdown", focusRequester = dropdownFocusRequester)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable { expanded = true }
                 .testTag("text_color_dropdown"),
@@ -2113,3 +2214,159 @@ private fun TextColorSwatch(option: TextColorOption) {
     Box(modifier = swatchModifier.background(swatchColor))
   }
 }
+
+private val LocalColumnFocusRegistry = staticCompositionLocalOf<ColumnFocusRegistry?> { null }
+
+private class ColumnFocusEntry(
+  val key: Any,
+  val focusRequester: FocusRequester,
+) {
+  var coords: LayoutCoordinates? = null
+  var isFocused: Boolean = false
+  var enabled: Boolean = true
+}
+
+private class ColumnFocusRegistry {
+  private val entries = LinkedHashMap<Any, ColumnFocusEntry>()
+  var columnWidthPx: Float = 0f
+  var columnCoords: LayoutCoordinates? = null
+
+  fun obtain(key: Any, focusRequester: FocusRequester, enabled: Boolean): ColumnFocusEntry {
+    val existing = entries[key]
+    if (existing != null && existing.focusRequester === focusRequester) {
+      existing.enabled = enabled
+      return existing
+    }
+    return ColumnFocusEntry(key, focusRequester).also {
+      it.enabled = enabled
+      entries[key] = it
+    }
+  }
+
+  fun remove(key: Any, entry: ColumnFocusEntry) {
+    if (entries[key] === entry) {
+      entries.remove(key)
+    }
+  }
+
+  private fun rectFor(entry: ColumnFocusEntry): Rect? {
+    val child = entry.coords?.takeIf { it.isAttached } ?: return null
+    val parent = columnCoords?.takeIf { it.isAttached }
+    return runCatching {
+      parent?.localBoundingBoxOf(child, clipBounds = false) ?: child.boundsInRoot()
+    }.getOrNull()
+  }
+
+  fun handleVerticalKeyEvent(
+    event: KeyEvent,
+    rowTolerancePx: Float,
+    onExitTop: () -> Unit,
+  ): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    val directionDown =
+      when (event.key) {
+        Key.DirectionDown -> true
+        Key.DirectionUp -> false
+        else -> return false
+      }
+
+    val current = entries.values.firstOrNull { it.isFocused } ?: return false
+    val currentRect = rectFor(current) ?: return false
+    val next = findVerticalTarget(current, currentRect, directionDown, rowTolerancePx)
+    if (next != null) {
+      runCatching { next.focusRequester.requestFocus() }
+      return true
+    }
+    if (!directionDown) {
+      runCatching { onExitTop() }
+      return true
+    }
+    return true
+  }
+
+  private fun findVerticalTarget(
+    current: ColumnFocusEntry,
+    currentRect: Rect,
+    directionDown: Boolean,
+    rowTolerancePx: Float,
+  ): ColumnFocusEntry? {
+    val isFullWidthSource = columnWidthPx > 0f && currentRect.width >= columnWidthPx * 0.65f
+    var bestEntry: ColumnFocusEntry? = null
+    var bestBucket = Int.MAX_VALUE
+    var bestHorizGap = Float.MAX_VALUE
+    var bestSecondaryX = Float.MAX_VALUE
+    var bestVertGap = Float.MAX_VALUE
+
+    for (candidate in entries.values) {
+      if (candidate === current || !candidate.enabled) continue
+      val candRect = rectFor(candidate) ?: continue
+      if (candRect.isEmpty) continue
+
+      val validDirection =
+        if (directionDown) {
+          candRect.center.y > currentRect.center.y + 4f && candRect.top >= currentRect.bottom - 6f
+        } else {
+          candRect.center.y < currentRect.center.y - 4f && candRect.bottom <= currentRect.top + 6f
+        }
+      if (!validDirection) continue
+
+      val vertGap =
+        if (directionDown) (candRect.top - currentRect.bottom).coerceAtLeast(0f)
+        else (currentRect.top - candRect.bottom).coerceAtLeast(0f)
+      val bucket = (vertGap / rowTolerancePx.coerceAtLeast(1f)).toInt()
+
+      val horizGap =
+        when {
+          candRect.right < currentRect.left -> currentRect.left - candRect.right
+          candRect.left > currentRect.right -> candRect.left - currentRect.right
+          else -> 0f
+        }
+      val secondaryX =
+        if (isFullWidthSource && horizGap == 0f) candRect.left
+        else kotlin.math.abs(candRect.center.x - currentRect.center.x)
+
+      val isBetter =
+        when {
+          bucket != bestBucket -> bucket < bestBucket
+          horizGap != bestHorizGap -> horizGap < bestHorizGap
+          secondaryX != bestSecondaryX -> secondaryX < bestSecondaryX
+          else -> vertGap < bestVertGap
+        }
+      if (isBetter) {
+        bestEntry = candidate
+        bestBucket = bucket
+        bestHorizGap = horizGap
+        bestSecondaryX = secondaryX
+        bestVertGap = vertGap
+      }
+    }
+    return bestEntry
+  }
+}
+
+@Composable
+private fun Modifier.columnFocusable(
+  key: Any,
+  focusRequester: FocusRequester,
+  enabled: Boolean = true,
+  attachFocusRequester: Boolean = true,
+): Modifier {
+  val registry = LocalColumnFocusRegistry.current ?: return this
+  val entry =
+    remember(registry, key, focusRequester) {
+      registry.obtain(key, focusRequester, enabled)
+    }
+  entry.enabled = enabled
+  DisposableEffect(registry, key, entry) {
+    onDispose { registry.remove(key, entry) }
+  }
+  return this
+    .onGloballyPositioned { coords ->
+      entry.coords = if (coords.isAttached) coords else null
+    }
+    .then(if (attachFocusRequester) Modifier.focusRequester(focusRequester) else Modifier)
+    .onFocusChanged { focusState ->
+      entry.isFocused = focusState.isFocused || focusState.hasFocus
+    }
+}
+

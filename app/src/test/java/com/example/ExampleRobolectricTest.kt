@@ -32,7 +32,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.example.data.model.DailyForecast
 import com.example.data.model.HourlyMetricSlot
@@ -1233,5 +1235,123 @@ class ExampleRobolectricTest {
     slowChip.performClick()
     composeTestRule.waitForIdle()
     assertEquals(com.example.data.model.AlertTickerSpeed.SLOW, pickedSpeed)
+  }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `dpad up and down in two-column settings never cross middle divider`() {
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(960.dp, 540.dp)) {
+          com.example.ui.screens.SettingsOverlay(
+            settings = UserSettings(showSevereWeatherAlerts = true),
+            citySearchState = com.example.ui.CitySearchUiState(),
+            activeAlerts = emptyList(),
+            accentColor = AuroraCyan,
+            onDismiss = {},
+            onQueryChange = {},
+            onSearchSubmit = {},
+            onSelectCity = {},
+            onSelectSavedLocation = {},
+            onRemoveSavedLocation = {},
+            onToggleAutoRotateLocations = {},
+            onSelectUnit = {},
+            onSelectWindUnit = {},
+            onToggle24Hour = {},
+            onToggle7DayForecast = {},
+            onToggleBottomBarTemp24h = {},
+            onToggleBottomBarWind = {},
+            onToggleBottomBarAirQuality = {},
+            onToggleBottomBarPrecipitation = {},
+            onToggleSevereAlerts = {},
+            onSelectAlertTickerSpeed = {},
+            onSelectDriftIntensity = {},
+            onSelectDriftMotionMode = {},
+            onSelectTextColor = {},
+            onRefreshWeather = {},
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+
+    fun isFocusedTag(tag: String): Boolean =
+      composeTestRule
+        .onAllNodes(
+          androidx.compose.ui.test.hasTestTag(tag) and androidx.compose.ui.test.isFocused()
+        )
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+
+    // Focus Severe Alerts (left column, right half) via click/requestFocus semantics, then press D-Pad Up:
+    // Must land on Auto-Rotate Cities in the left column, NEVER jump to Text Color picker in the right column.
+    val severeChip =
+      composeTestRule.onNode(androidx.compose.ui.test.hasTestTag("toggle_severe_alerts_chip"))
+    severeChip.performScrollTo()
+    composeTestRule.runOnIdle {
+      severeChip.fetchSemanticsNode()
+    }
+    severeChip.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+    composeTestRule.waitForIdle()
+    assertTrue("Expected toggle_severe_alerts_chip to be focused", isFocusedTag("toggle_severe_alerts_chip"))
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    severeChip.performKeyInput {
+      keyDown(androidx.compose.ui.input.key.Key.DirectionUp)
+      keyUp(androidx.compose.ui.input.key.Key.DirectionUp)
+    }
+    composeTestRule.waitForIdle()
+    assertTrue(
+      "Expected D-Pad Up from Severe Alerts to stay in Left Column (Auto-Rotate Cities), not jump to Text Color",
+      isFocusedTag("auto_rotate_locations_chip"),
+    )
+
+    // Focus Refresh Weather (right column, left half), then press D-Pad Down:
+    // Must land on Check for Updates in the right column, NEVER jump to Precipitation in the left column.
+    val refreshBtn =
+      composeTestRule.onNode(androidx.compose.ui.test.hasTestTag("refresh_weather_button"))
+    refreshBtn.performScrollTo()
+    refreshBtn.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+    composeTestRule.waitForIdle()
+    assertTrue("Expected refresh_weather_button to be focused", isFocusedTag("refresh_weather_button"))
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    refreshBtn.performKeyInput {
+      keyDown(androidx.compose.ui.input.key.Key.DirectionDown)
+      keyUp(androidx.compose.ui.input.key.Key.DirectionDown)
+    }
+    composeTestRule.waitForIdle()
+    val actualFocusedAfterDown =
+      composeTestRule
+        .onAllNodes(androidx.compose.ui.test.isFocused())
+        .fetchSemanticsNodes()
+        .map { node ->
+          node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) {
+            node.boundsInRoot.toString()
+          }
+        }
+    assertTrue(
+      "Expected D-Pad Down from Refresh Weather to stay in Right Column (Check for Updates), not jump to Precipitation; actualFocused=$actualFocusedAfterDown",
+      isFocusedTag("check_app_update_button"),
+    )
+    assertFalse(
+      "Expected Precipitation chip not to steal D-Pad Down focus from Refresh Weather",
+      isFocusedTag("toggle_bottom_bar_precipitation_chip"),
+    )
+
+    // D-Pad Left from Refresh Weather MUST still allow crossing the middle plane intentionally
+    refreshBtn.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+    composeTestRule.waitForIdle()
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    refreshBtn.performKeyInput {
+      keyDown(androidx.compose.ui.input.key.Key.DirectionLeft)
+      keyUp(androidx.compose.ui.input.key.Key.DirectionLeft)
+    }
+    composeTestRule.waitForIdle()
+    assertFalse(
+      "Expected intentional D-Pad Left from Refresh Weather to leave Refresh Weather toward Left Column",
+      isFocusedTag("refresh_weather_button"),
+    )
   }
 }
