@@ -1229,6 +1229,49 @@ class ExampleRobolectricTest {
     }
 
     composeTestRule.waitForIdle()
+    composeTestRule
+      .onNode(androidx.compose.ui.test.hasText("Severe Alerts Ticker Speed"))
+      .assertExists()
+
+    composeTestRule
+      .onNode(androidx.compose.ui.test.hasTestTag("bottom_bar_settings_group"))
+      .performScrollTo()
+    composeTestRule.waitForIdle()
+
+    val toggleBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("toggle_severe_alerts_chip"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val advisoryBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("active_advisory_status_text"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val speedBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("alert_ticker_speed_group"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val bottomBarBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("bottom_bar_settings_group"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+
+    assertTrue(
+      "Expected active advisory text (${advisoryBounds.top}) below Severe Alerts toggle (${toggleBounds.bottom})",
+      advisoryBounds.top >= toggleBounds.bottom,
+    )
+    assertTrue(
+      "Expected Severe Alerts Ticker Speed (${speedBounds.top}) below active advisory text (${advisoryBounds.bottom})",
+      speedBounds.top >= advisoryBounds.bottom,
+    )
+    assertTrue(
+      "Expected Bottom Bar (${bottomBarBounds.top}) below Severe Alerts Ticker Speed (${speedBounds.bottom})",
+      bottomBarBounds.top >= speedBounds.bottom,
+    )
+
     val slowChip =
       composeTestRule.onNode(androidx.compose.ui.test.hasTestTag("alert_speed_slow_chip"))
     slowChip.performScrollTo()

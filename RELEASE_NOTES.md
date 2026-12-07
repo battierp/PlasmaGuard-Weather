@@ -1,6 +1,7 @@
 # PlasmaGuard Weather Release Notes
 
 ## Latest Updates
+- Reordered Display Panels & Alerts so the active advisory summary and renamed **Severe Alerts Ticker Speed** controls appear directly beneath the 7-Day and Severe Alerts toggles above the Bottom Bar section.
 - Fixed D-Pad Up and Down focus navigation in Settings so moving vertically stays inside the left or right column and only crosses the center divider on D-Pad Left or Right.
 - Upgraded the scrolling severe weather banner to pre-rendered GPU image tiles with viewport culling, draw-time Rainbow color tinting, single-hitch frame smoothing, pixel-aligned scroll speeds, and a new Alert Ticker Speed setting (Slow, Normal, Fast).
 - Added a single-line 3D cube roll at the bottom of the hero cluster that alternates Humidity/Wind, Low/High, and Sunrise/Sunset every 10 seconds independently of D-Pad controls, and expanded hero typography and spacing to fill the reclaimed space.

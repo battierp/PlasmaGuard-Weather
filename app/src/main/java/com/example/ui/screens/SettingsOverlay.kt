@@ -980,6 +980,50 @@ private fun DisplayPanelsSectionCard(
       )
     }
 
+    if (settings.showSevereWeatherAlerts) {
+      val alertSummary =
+        if (activeAlerts.isNotEmpty()) {
+          "Active advisory for ${settings.cityName}: ${activeAlerts.joinToString(" • ") { it.event }}"
+        } else {
+          "No active severe weather alerts for ${settings.cityName}."
+        }
+      Text(
+        text = alertSummary,
+        style = MaterialTheme.typography.labelSmall,
+        color = SoftFrostText.copy(alpha = 0.78f),
+        modifier = Modifier.testTag("active_advisory_status_text"),
+      )
+
+      Column(
+        modifier = Modifier.fillMaxWidth().testTag("alert_ticker_speed_group"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          text = "Severe Alerts Ticker Speed",
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.SemiBold,
+          color = SoftFrostText,
+        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          AlertTickerSpeed.entries.forEach { speed ->
+            TvSelectableChip(
+              label = speed.label,
+              selected = settings.alertTickerSpeed == speed,
+              accentColor = accentColor,
+              modifier = Modifier.weight(1f),
+              centerContent = true,
+              compactPadding = true,
+              testTag = "alert_speed_${speed.name.lowercase()}_chip",
+              onClick = { onSelectAlertTickerSpeed(speed) },
+            )
+          }
+        }
+      }
+    }
+
     val enabledBottomBarCount =
       listOf(
         settings.showBottomBarTemp24h,
@@ -1059,49 +1103,6 @@ private fun DisplayPanelsSectionCard(
           onClick = { onToggleBottomBarAirQuality(!settings.showBottomBarAirQuality) },
         )
       }
-    }
-
-    if (settings.showSevereWeatherAlerts) {
-      Column(
-        modifier = Modifier.fillMaxWidth().testTag("alert_ticker_speed_group"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        Text(
-          text = "Alert Ticker Speed",
-          style = MaterialTheme.typography.titleSmall,
-          fontWeight = FontWeight.SemiBold,
-          color = SoftFrostText,
-        )
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          AlertTickerSpeed.entries.forEach { speed ->
-            TvSelectableChip(
-              label = speed.label,
-              selected = settings.alertTickerSpeed == speed,
-              accentColor = accentColor,
-              modifier = Modifier.weight(1f),
-              centerContent = true,
-              compactPadding = true,
-              testTag = "alert_speed_${speed.name.lowercase()}_chip",
-              onClick = { onSelectAlertTickerSpeed(speed) },
-            )
-          }
-        }
-      }
-
-      val alertSummary =
-        if (activeAlerts.isNotEmpty()) {
-          "Active advisory for ${settings.cityName}: ${activeAlerts.joinToString(" • ") { it.event }}"
-        } else {
-          "No active severe weather alerts for ${settings.cityName}."
-        }
-      Text(
-        text = alertSummary,
-        style = MaterialTheme.typography.labelSmall,
-        color = SoftFrostText.copy(alpha = 0.78f),
-      )
     }
   }
 }
