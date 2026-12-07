@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.AlertTickerSpeed
 import com.example.data.model.DriftIntensity
 import com.example.data.model.DriftMotionMode
 import com.example.data.model.SavedLocation
@@ -42,6 +43,7 @@ data class UserSettings(
   val showBottomBarAirQuality: Boolean = true,
   val showBottomBarPrecipitation: Boolean = true,
   val showSevereWeatherAlerts: Boolean = true,
+  val alertTickerSpeed: AlertTickerSpeed = AlertTickerSpeed.NORMAL,
   val savedLocations: List<SavedLocation> = emptyList(),
   val autoRotateLocations: Boolean = false,
 ) {
@@ -75,6 +77,7 @@ class UserPreferencesRepository(
     val SHOW_BOTTOM_BAR_AIR_QUALITY = booleanPreferencesKey("show_bottom_bar_air_quality")
     val SHOW_BOTTOM_BAR_PRECIPITATION = booleanPreferencesKey("show_bottom_bar_precipitation")
     val SHOW_SEVERE_WEATHER_ALERTS = booleanPreferencesKey("show_severe_weather_alerts")
+    val ALERT_TICKER_SPEED = stringPreferencesKey("alert_ticker_speed")
     val SAVED_LOCATIONS_JSON = stringPreferencesKey("saved_locations_v1_json")
     val AUTO_ROTATE_LOCATIONS = booleanPreferencesKey("auto_rotate_locations")
     val CACHED_WEATHER_JSON = stringPreferencesKey("cached_weather_v6_json")
@@ -131,6 +134,10 @@ class UserPreferencesRepository(
         showBottomBarAirQuality = prefs[Keys.SHOW_BOTTOM_BAR_AIR_QUALITY] ?: legacyShow24Hour,
         showBottomBarPrecipitation = prefs[Keys.SHOW_BOTTOM_BAR_PRECIPITATION] ?: legacyShow24Hour,
         showSevereWeatherAlerts = prefs[Keys.SHOW_SEVERE_WEATHER_ALERTS] ?: true,
+        alertTickerSpeed =
+          prefs[Keys.ALERT_TICKER_SPEED]?.let { name ->
+            AlertTickerSpeed.entries.firstOrNull { it.name == name }
+          } ?: AlertTickerSpeed.NORMAL,
         savedLocations = effectiveSaved,
         autoRotateLocations = prefs[Keys.AUTO_ROTATE_LOCATIONS] ?: false,
       )
@@ -272,6 +279,12 @@ class UserPreferencesRepository(
   suspend fun setShowSevereWeatherAlerts(show: Boolean) {
     context.dataStore.edit { prefs ->
       prefs[Keys.SHOW_SEVERE_WEATHER_ALERTS] = show
+    }
+  }
+
+  suspend fun setAlertTickerSpeed(speed: AlertTickerSpeed) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.ALERT_TICKER_SPEED] = speed.name
     }
   }
 

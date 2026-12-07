@@ -69,6 +69,7 @@ Open **PlasmaGuard Weather Controls** to customize every part of the display:
 ### Display Panels & Alerts
 - **7-Day Forecast:** Show or hide the 7-day forecast panel (**ON** / **OFF**).
 - **Severe Alerts:** Show or hide the top severe weather marquee banner (**ON** / **OFF**).
+- **Alert Ticker Speed:** Choose **Slow**, **Normal**, or **Fast** for the scrolling severe weather banner.
 - **Bottom Bar (`0/4` – `4/4 enabled`):** Independently toggle **24h Temp**, **12h Precipitation**, **12h Wind**, and **12h Air Quality**. Turning all four **OFF** hides the bottom bar completely.
 
 ### Motion & Burn-In Shield

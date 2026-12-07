@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,7 +69,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -119,17 +117,16 @@ import com.example.data.model.DailyForecast
 import com.example.data.model.DriftMotionMode
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.TextColorOption
-import com.example.data.model.WeatherAlert
 import com.example.data.model.WeatherCondition
 import com.example.data.model.WeatherSnapshot
 import com.example.data.model.formatSunTimeLabel
 import com.example.ui.ClockDisplay
 import com.example.ui.ScreensaverViewModel
 import com.example.ui.WeatherUiState
-import com.example.ui.components.FrameDeltaSmoother
 import com.example.ui.components.PlasmaShieldState
 import com.example.ui.components.RotatingHeroDetailsCube
 import com.example.ui.components.RotatingHourlyCubePanel
+import com.example.ui.components.SevereWeatherAlertBanner
 import com.example.ui.components.WeatherGlyph
 import com.example.ui.components.rememberPlasmaShieldState
 import com.example.ui.components.resolveEnabledBottomBarFaces
@@ -525,6 +522,7 @@ fun ScreensaverRoute(
         onToggleBottomBarAirQuality = viewModel::setShowBottomBarAirQuality,
         onToggleBottomBarPrecipitation = viewModel::setShowBottomBarPrecipitation,
         onToggleSevereAlerts = viewModel::setShowSevereWeatherAlerts,
+        onSelectAlertTickerSpeed = viewModel::setAlertTickerSpeed,
         onSelectDriftIntensity = viewModel::setDriftIntensity,
         onSelectDriftMotionMode = viewModel::setDriftMotionMode,
         onSelectTextColor = viewModel::setTextColorOption,
@@ -1206,6 +1204,7 @@ internal fun ScreensaverWeatherCanvas(
         SevereWeatherAlertBanner(
           alerts = snapshot.alerts,
           plasma = plasma,
+          tickerSpeed = settings.alertTickerSpeed,
           isCompact = !isTvWide || isShortLandscape,
           modifier =
             Modifier.fillMaxWidth()
@@ -1505,228 +1504,6 @@ internal fun computeAlertBannerReserveTopDp(
     }
   val maxAllowed = (stageHeightDp * 0.35f).coerceAtLeast(0f)
   return (baseBannerDp + 6f).coerceAtMost(maxAllowed)
-}
-
-@Composable
-private fun SevereWeatherAlertBanner(
-  alerts: List<WeatherAlert>,
-  plasma: PlasmaShieldState,
-  isCompact: Boolean,
-  modifier: Modifier = Modifier,
-) {
-  val hasSevere =
-    alerts.any {
-      it.severity.equals("Extreme", ignoreCase = true) ||
-        it.severity.equals("Severe", ignoreCase = true)
-    }
-  val alertTint = if (hasSevere) BrightCoral else BrightGold
-  val tickerText =
-    remember(alerts) {
-      alerts.joinToString("     •     ") { alert ->
-        "${alert.event.uppercase(Locale.getDefault())}: ${alert.headline}"
-      }
-    }
-  val tickerStyle =
-    MaterialTheme.typography.titleMedium.copy(
-      fontSize = if (isCompact) 16.sp else 21.sp,
-      lineHeight = if (isCompact) 19.sp else 24.sp,
-    )
-
-  Surface(
-    modifier = modifier.testTag("severe_weather_alert_banner"),
-    shape = RoundedCornerShape(14.dp),
-    color = Color.Transparent,
-    border = null,
-  ) {
-    SmoothMarqueeTicker(
-      alwaysScroll = true,
-      modifier =
-        Modifier.fillMaxWidth()
-          .padding(horizontal = 6.dp, vertical = if (isCompact) 5.dp else 7.dp),
-    ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        AlertSeverityPill(
-          hasSevere = hasSevere,
-          alertTint = alertTint,
-          isCompact = isCompact,
-        )
-        Text(
-          text = tickerText,
-          style = tickerStyle,
-          color = plasma.primaryTextColor,
-          maxLines = 1,
-          softWrap = false,
-        )
-      }
-    }
-  }
-}
-
-@Composable
-private fun AlertSeverityPill(
-  hasSevere: Boolean,
-  alertTint: Color,
-  isCompact: Boolean,
-) {
-  Surface(
-    shape = RoundedCornerShape(8.dp),
-    color = alertTint.copy(alpha = 0.18f),
-    border = null,
-  ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-      Icon(
-        imageVector = Icons.Rounded.WarningAmber,
-        contentDescription = "Weather Alert",
-        tint = alertTint,
-        modifier = Modifier.size(if (isCompact) 16.dp else 20.dp),
-      )
-      Text(
-        text = if (hasSevere) "ALERT" else "ADVISORY",
-        style =
-          MaterialTheme.typography.labelLarge.copy(
-            fontSize = if (isCompact) 13.sp else 16.sp,
-            lineHeight = if (isCompact) 15.sp else 18.sp,
-            fontWeight = FontWeight.Bold,
-          ),
-        color = alertTint,
-        maxLines = 1,
-        softWrap = false,
-      )
-    }
-  }
-}
-
-@Composable
-private fun SmoothMarqueeTicker(
-  modifier: Modifier = Modifier,
-  alwaysScroll: Boolean = false,
-  velocityDpPerSec: Dp = 54.dp,
-  gapDp: Dp = 56.dp,
-  itemContent: @Composable () -> Unit,
-) {
-  val density = LocalDensity.current
-  val speedPxPerSec = with(density) { velocityDpPerSec.toPx() }
-  val gapPx = with(density) { gapDp.roundToPx() }
-
-  var viewportWidthPx by remember { mutableIntStateOf(0) }
-  var contentWidthPx by remember { mutableIntStateOf(0) }
-  val scrollOffsetPx = remember { mutableFloatStateOf(0f) }
-
-  val shouldScroll = viewportWidthPx > 0 && (alwaysScroll || contentWidthPx > viewportWidthPx)
-  val effectiveGapPx =
-    if (alwaysScroll && viewportWidthPx > 0 && contentWidthPx < viewportWidthPx) {
-      viewportWidthPx - contentWidthPx + gapPx
-    } else {
-      gapPx
-    }
-  val cyclePx = (contentWidthPx + effectiveGapPx).toFloat().coerceAtLeast(1f)
-
-  LaunchedEffect(shouldScroll, cyclePx, speedPxPerSec) {
-    scrollOffsetPx.floatValue = 0f
-    if (!shouldScroll || speedPxPerSec <= 0f) return@LaunchedEffect
-
-    var lastFrameNanos = withFrameNanos { it }
-    val deltaSmoother = FrameDeltaSmoother()
-    while (true) {
-      withFrameNanos { frameNanos ->
-        val deltaSec = deltaSmoother.recordDeltaSeconds(frameNanos - lastFrameNanos)
-        lastFrameNanos = frameNanos
-        val next = (scrollOffsetPx.floatValue + (speedPxPerSec * deltaSec).toFloat()) % cyclePx
-        scrollOffsetPx.floatValue = if (next < 0f) next + cyclePx else next
-      }
-    }
-  }
-
-  Box(
-    modifier = modifier.clipToBounds(),
-  ) {
-    Layout(
-      content = {
-        itemContent()
-        itemContent()
-      },
-      modifier = Modifier.fillMaxWidth(),
-    ) { measurables, constraints ->
-      val maxW = constraints.maxWidth
-      val unbounded = constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
-      val primary = measurables[0].measure(unbounded)
-      val secondary = measurables[1].measure(unbounded)
-
-      val vpW = if (constraints.hasBoundedWidth) maxW else primary.width
-      if (viewportWidthPx != vpW) viewportWidthPx = vpW
-      if (contentWidthPx != primary.width) contentWidthPx = primary.width
-
-      val height = primary.height.coerceIn(constraints.minHeight, constraints.maxHeight)
-      val scrollingNow = vpW > 0 && (alwaysScroll || primary.width > vpW)
-      val layoutGapPx =
-        if (alwaysScroll && primary.width < vpW) vpW - primary.width + gapPx else gapPx
-      val totalCycle = (primary.width + layoutGapPx).toFloat().coerceAtLeast(1f)
-      val tickerCompositing =
-        if (scrollingNow && primary.width in 1..3840 && height in 1..1024) {
-          CompositingStrategy.Offscreen
-        } else {
-          CompositingStrategy.Auto
-        }
-
-      layout(vpW, height) {
-        if (!scrollingNow) {
-          primary.placeRelative(0, 0)
-        } else {
-          primary.placeWithLayer(0, 0) {
-            compositingStrategy = tickerCompositing
-            translationX = -scrollOffsetPx.floatValue
-          }
-          secondary.placeWithLayer(0, 0) {
-            compositingStrategy = tickerCompositing
-            translationX = totalCycle - scrollOffsetPx.floatValue
-          }
-        }
-      }
-    }
-
-    if (shouldScroll) {
-      Spacer(
-        modifier =
-          Modifier.matchParentSize()
-            .drawWithCache {
-              val fadePx = 14.dp.toPx().coerceAtMost(size.width * 0.12f)
-              val leftBrush =
-                Brush.horizontalGradient(
-                  colors = listOf(Color.Black, Color.Transparent),
-                  startX = 0f,
-                  endX = fadePx,
-                )
-              val rightBrush =
-                Brush.horizontalGradient(
-                  colors = listOf(Color.Transparent, Color.Black),
-                  startX = size.width - fadePx,
-                  endX = size.width,
-                )
-              onDrawBehind {
-                if (fadePx > 0f) {
-                  drawRect(
-                    brush = leftBrush,
-                    topLeft = Offset.Zero,
-                    size = Size(fadePx, size.height),
-                  )
-                  drawRect(
-                    brush = rightBrush,
-                    topLeft = Offset(size.width - fadePx, 0f),
-                    size = Size(fadePx, size.height),
-                  )
-                }
-              }
-            }
-      )
-    }
-  }
 }
 
 @Composable

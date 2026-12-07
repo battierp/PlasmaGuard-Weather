@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.local.UserSettings
+import com.example.data.model.AlertTickerSpeed
 import com.example.data.model.CitySearchResult
 import com.example.data.model.DriftIntensity
 import com.example.data.model.DriftMotionMode
@@ -390,6 +391,10 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
 
   fun setShowSevereWeatherAlerts(show: Boolean) {
     viewModelScope.launch { prefsRepo.setShowSevereWeatherAlerts(show) }
+  }
+
+  fun setAlertTickerSpeed(speed: AlertTickerSpeed) {
+    viewModelScope.launch { prefsRepo.setAlertTickerSpeed(speed) }
   }
 
   fun setAutoRotateLocations(enabled: Boolean) {

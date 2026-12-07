@@ -1086,4 +1086,152 @@ class ExampleRobolectricTest {
     composeTestRule.waitForIdle()
     assertEquals("Humidity & Wind", activeHeroDetailFace())
   }
+
+  @Test
+  fun `alert ticker speed defaults to pixel-aligned normal and frame delta smoother dampens single spikes`() {
+    assertEquals(com.example.data.model.AlertTickerSpeed.NORMAL, UserSettings().alertTickerSpeed)
+    assertEquals(
+      listOf("Slow", "Normal", "Fast"),
+      com.example.data.model.AlertTickerSpeed.entries.map { it.label },
+    )
+    assertEquals(
+      listOf(30f, 60f, 90f),
+      com.example.data.model.AlertTickerSpeed.entries.map { it.velocityDpPerSec },
+    )
+
+    // Tile slicer splits wide multi-alert strips into <= MAX_MARQUEE_TILE_WIDTH_PX chunks
+    val ranges = com.example.ui.components.sliceMarqueeTileRanges(totalWidthPx = 4000)
+    assertEquals(listOf(0 until 1536, 1536 until 3072, 3072 until 4000), ranges)
+    assertTrue(ranges.all { (it.last - it.first + 1) <= com.example.ui.components.MAX_MARQUEE_TILE_WIDTH_PX })
+
+    // FrameDeltaSmoother smooths minor jitter while preserving real-time frame pacing on dropped frames
+    val smoother = com.example.ui.components.FrameDeltaSmoother()
+    val first = smoother.recordDeltaSeconds(16_666_667L)
+    assertEquals(0.016666667, first, 0.0005)
+    val jitter = smoother.recordDeltaSeconds(18_500_000L)
+    assertTrue("Expected jitter to be smoothed below raw 18.5ms, got $jitter", jitter < 0.0175)
+    val dropped = smoother.recordDeltaSeconds(33_333_333L)
+    assertEquals(0.033333333, dropped, 0.0005)
+    val resumed = smoother.recordDeltaSeconds(16_666_667L)
+    assertTrue("Expected nominal cadence to stay uncorrupted after single drop, got $resumed", resumed < 0.0175)
+  }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `gpu tiled alert banner updates rainbow color without recomposing`() {
+    val plasma =
+      PlasmaShieldState(
+        initialColors =
+          PlasmaColors(
+            primaryTextColor = SoftFrostText,
+            secondaryTextColor = MutedSlateText,
+            primaryAccent = AuroraCyan,
+            secondaryAccent = SeafoamTeal,
+          ),
+        offsetXDpFloatState = mutableFloatStateOf(0f),
+        offsetYDpFloatState = mutableFloatStateOf(0f),
+        pulseState = mutableFloatStateOf(1f),
+      )
+
+    var bannerRecomposeCount = 0
+    val longAlerts =
+      listOf(
+        WeatherAlert(
+          event = "Winter Storm Warning",
+          severity = "Severe",
+          headline =
+            "Heavy snow accumulations of 8 to 14 inches and gusty winds up to 50 mph expected across metro corridors through tomorrow evening.",
+        ),
+        WeatherAlert(
+          event = "High Wind Advisory",
+          severity = "Moderate",
+          headline =
+            "Sustained winds 25 to 35 mph with strong gusts making travel difficult for high profile vehicles.",
+        ),
+      )
+
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(960.dp, 120.dp)) {
+          androidx.compose.runtime.SideEffect { bannerRecomposeCount++ }
+          com.example.ui.components.SevereWeatherAlertBanner(
+            alerts = longAlerts,
+            plasma = plasma,
+            tickerSpeed = com.example.data.model.AlertTickerSpeed.NORMAL,
+            isCompact = false,
+          )
+        }
+      }
+    }
+
+    composeTestRule.mainClock.advanceTimeByFrame()
+    composeTestRule.waitForIdle()
+    val baseline = bannerRecomposeCount
+
+    // Mutating plasma.colors updates draw-phase ColorFilter.tint without recomposing the banner
+    plasma.colors = plasma.colors.copy(primaryTextColor = AuroraCyan)
+    composeTestRule.mainClock.advanceTimeBy(500L)
+    composeTestRule.waitForIdle()
+    plasma.colors = plasma.colors.copy(primaryTextColor = SeafoamTeal)
+    composeTestRule.mainClock.advanceTimeBy(500L)
+    composeTestRule.waitForIdle()
+    assertEquals(baseline, bannerRecomposeCount)
+  }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `settings overlay exposes slow normal fast alert ticker speed chips`() {
+    var pickedSpeed: com.example.data.model.AlertTickerSpeed? = null
+    val sampleAlerts =
+      listOf(
+        WeatherAlert(
+          event = "Wind Advisory",
+          severity = "Moderate",
+          headline = "Gusts up to 45 mph expected",
+        )
+      )
+
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(960.dp, 540.dp)) {
+          com.example.ui.screens.SettingsOverlay(
+            settings = UserSettings(showSevereWeatherAlerts = true),
+            citySearchState = com.example.ui.CitySearchUiState(),
+            activeAlerts = sampleAlerts,
+            accentColor = AuroraCyan,
+            onDismiss = {},
+            onQueryChange = {},
+            onSearchSubmit = {},
+            onSelectCity = {},
+            onSelectSavedLocation = {},
+            onRemoveSavedLocation = {},
+            onToggleAutoRotateLocations = {},
+            onSelectUnit = {},
+            onSelectWindUnit = {},
+            onToggle24Hour = {},
+            onToggle7DayForecast = {},
+            onToggleBottomBarTemp24h = {},
+            onToggleBottomBarWind = {},
+            onToggleBottomBarAirQuality = {},
+            onToggleBottomBarPrecipitation = {},
+            onToggleSevereAlerts = {},
+            onSelectAlertTickerSpeed = { pickedSpeed = it },
+            onSelectDriftIntensity = {},
+            onSelectDriftMotionMode = {},
+            onSelectTextColor = {},
+            onRefreshWeather = {},
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    val slowChip =
+      composeTestRule.onNode(androidx.compose.ui.test.hasTestTag("alert_speed_slow_chip"))
+    slowChip.performScrollTo()
+    slowChip.performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(com.example.data.model.AlertTickerSpeed.SLOW, pickedSpeed)
+  }
 }

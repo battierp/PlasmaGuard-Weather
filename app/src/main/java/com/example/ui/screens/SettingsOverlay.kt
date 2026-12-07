@@ -99,6 +99,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.data.local.MAX_SAVED_LOCATIONS
 import com.example.data.local.UserSettings
+import com.example.data.model.AlertTickerSpeed
 import com.example.data.model.CitySearchResult
 import com.example.data.model.DriftIntensity
 import com.example.data.model.DriftMotionMode
@@ -149,6 +150,7 @@ fun SettingsOverlay(
   onToggleBottomBarAirQuality: (Boolean) -> Unit,
   onToggleBottomBarPrecipitation: (Boolean) -> Unit,
   onToggleSevereAlerts: (Boolean) -> Unit,
+  onSelectAlertTickerSpeed: (AlertTickerSpeed) -> Unit = {},
   onSelectDriftIntensity: (DriftIntensity) -> Unit,
   onSelectDriftMotionMode: (DriftMotionMode) -> Unit,
   onSelectTextColor: (TextColorOption) -> Unit,
@@ -378,6 +380,7 @@ fun SettingsOverlay(
                 accentColor = accentColor,
                 onToggle7DayForecast = onToggle7DayForecast,
                 onToggleSevereAlerts = onToggleSevereAlerts,
+                onSelectAlertTickerSpeed = onSelectAlertTickerSpeed,
                 onToggleBottomBarTemp24h = onToggleBottomBarTemp24h,
                 onToggleBottomBarPrecipitation = onToggleBottomBarPrecipitation,
                 onToggleBottomBarWind = onToggleBottomBarWind,
@@ -490,6 +493,7 @@ fun SettingsOverlay(
               accentColor = accentColor,
               onToggle7DayForecast = onToggle7DayForecast,
               onToggleSevereAlerts = onToggleSevereAlerts,
+              onSelectAlertTickerSpeed = onSelectAlertTickerSpeed,
               onToggleBottomBarTemp24h = onToggleBottomBarTemp24h,
               onToggleBottomBarPrecipitation = onToggleBottomBarPrecipitation,
               onToggleBottomBarWind = onToggleBottomBarWind,
@@ -876,6 +880,7 @@ private fun DisplayPanelsSectionCard(
   accentColor: Color,
   onToggle7DayForecast: (Boolean) -> Unit,
   onToggleSevereAlerts: (Boolean) -> Unit,
+  onSelectAlertTickerSpeed: (AlertTickerSpeed) -> Unit,
   onToggleBottomBarTemp24h: (Boolean) -> Unit,
   onToggleBottomBarPrecipitation: (Boolean) -> Unit,
   onToggleBottomBarWind: (Boolean) -> Unit,
@@ -995,6 +1000,35 @@ private fun DisplayPanelsSectionCard(
     }
 
     if (settings.showSevereWeatherAlerts) {
+      Column(
+        modifier = Modifier.fillMaxWidth().testTag("alert_ticker_speed_group"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          text = "Alert Ticker Speed",
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.SemiBold,
+          color = SoftFrostText,
+        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          AlertTickerSpeed.entries.forEach { speed ->
+            TvSelectableChip(
+              label = speed.label,
+              selected = settings.alertTickerSpeed == speed,
+              accentColor = accentColor,
+              modifier = Modifier.weight(1f),
+              centerContent = true,
+              compactPadding = true,
+              testTag = "alert_speed_${speed.name.lowercase()}_chip",
+              onClick = { onSelectAlertTickerSpeed(speed) },
+            )
+          }
+        }
+      }
+
       val alertSummary =
         if (activeAlerts.isNotEmpty()) {
           "Active advisory for ${settings.cityName}: ${activeAlerts.joinToString(" • ") { it.event }}"

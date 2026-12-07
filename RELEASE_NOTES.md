@@ -1,6 +1,7 @@
 # PlasmaGuard Weather Release Notes
 
 ## Latest Updates
+- Upgraded the scrolling severe weather banner to pre-rendered GPU image tiles with viewport culling, draw-time Rainbow color tinting, single-hitch frame smoothing, pixel-aligned scroll speeds, and a new Alert Ticker Speed setting (Slow, Normal, Fast).
 - Added a single-line 3D cube roll at the bottom of the hero cluster that alternates Humidity/Wind, Low/High, and Sunrise/Sunset every 10 seconds independently of D-Pad controls, and expanded hero typography and spacing to fill the reclaimed space.
 - Fixed vertical text clipping in the bottom forecast bar so descenders like "g" in Slight and "p" in mph render cleanly across all screen heights.
 - Reworked D-Pad Up/Down navigation to step backward and forward through bottom forecast bar panels with a one-time doubled hold timer.

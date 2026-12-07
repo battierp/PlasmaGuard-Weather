@@ -63,6 +63,15 @@ enum class DriftMotionMode(val label: String) {
   DVD_BOUNCE("DVD Bounce"),
 }
 
+enum class AlertTickerSpeed(
+  val label: String,
+  val velocityDpPerSec: Float,
+) {
+  SLOW("Slow", 30f),
+  NORMAL("Normal", 60f),
+  FAST("Fast", 90f),
+}
+
 enum class TextColorOption(val label: String) {
   WHITE("White"),
   RAINBOW("Rainbow Timer"),
