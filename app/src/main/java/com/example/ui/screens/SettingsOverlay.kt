@@ -1245,7 +1245,7 @@ private fun QuickActionsRow(
 
     Text(
       text =
-        "Weather updates automatically (every 20m, 7-day hourly). Use Refresh Weather anytime to pull the latest conditions now or reload if data looks missing.",
+        "Weather updates automatically when the screensaver starts and every 20m. Use Refresh Weather if you need an instant refresh or if data didn't load.",
       style = MaterialTheme.typography.labelSmall,
       color = SoftFrostText.copy(alpha = 0.78f),
       modifier = Modifier.testTag("refresh_weather_helper_text"),
