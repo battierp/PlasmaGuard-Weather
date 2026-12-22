@@ -1,6 +1,7 @@
 # PlasmaGuard Weather Release Notes
 
 ## Latest Updates
+- Faster app startup and smaller APK: switched release builds to R8-optimized minified APKs, replaced the extended icon library with lightweight vector icons, persisted the per-city weather cache to disk for instant cold starts, deferred background refreshing of non-active saved cities until after startup settles, and eliminated duplicate preference parsing on launch.
 - Added built-in data optimization: per-city caching across saved locations (all cities synced every 20 minutes, 7-day forecast refreshed hourly), HTTP conditional caching, skipping API requests for hidden panels with immediate refresh when toggled on, and removed the redundant Resume Screensaver button in favor of an auto-refresh helper note under Refresh Weather.
 - Reordered Display Panels & Alerts so the active advisory summary and renamed **Severe Alerts Ticker Speed** controls appear directly beneath the 7-Day and Severe Alerts toggles above the Bottom Bar section.
 - Fixed D-Pad Up and Down focus navigation in Settings so moving vertically stays inside the left or right column and only crosses the center divider on D-Pad Left or Right.

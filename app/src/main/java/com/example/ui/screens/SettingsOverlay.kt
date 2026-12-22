@@ -37,18 +37,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.OpenWith
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -100,6 +91,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -109,6 +101,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.local.MAX_SAVED_LOCATIONS
 import com.example.data.local.UserSettings
 import com.example.data.model.AlertTickerSpeed
@@ -844,7 +837,7 @@ private fun LocationsSectionCard(
       label = if (settings.autoRotateLocations) "Auto-Rotate Cities: ON (2 min)" else "Auto-Rotate Cities: OFF",
       selected = settings.autoRotateLocations,
       accentColor = accentColor,
-      leadingIcon = Icons.Rounded.Sync,
+      leadingIcon = ImageVector.vectorResource(R.drawable.ic_sync),
       modifier = Modifier.fillMaxWidth(),
       centerContent = false,
       testTag = "auto_rotate_locations_chip",
@@ -873,7 +866,7 @@ private fun UnitsAndClockSectionCard(
   onToggle24Hour: (Boolean) -> Unit,
 ) {
   SettingsSectionCard {
-    SectionHeader(icon = Icons.Rounded.Schedule, title = "Units & Clock", tint = accentColor)
+    SectionHeader(icon = ImageVector.vectorResource(R.drawable.ic_schedule), title = "Units & Clock", tint = accentColor)
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -884,7 +877,7 @@ private fun UnitsAndClockSectionCard(
           else "Temp: °C",
         selected = true,
         accentColor = accentColor,
-        leadingIcon = Icons.Rounded.SwapHoriz,
+        leadingIcon = ImageVector.vectorResource(R.drawable.ic_swap_horiz),
         modifier = Modifier.weight(1f),
         centerContent = true,
         testTag = "unit_toggle_chip",
@@ -901,7 +894,7 @@ private fun UnitsAndClockSectionCard(
           else "Wind: kph",
         selected = true,
         accentColor = accentColor,
-        leadingIcon = Icons.Rounded.SwapHoriz,
+        leadingIcon = ImageVector.vectorResource(R.drawable.ic_swap_horiz),
         modifier = Modifier.weight(1f),
         centerContent = true,
         testTag = "wind_unit_toggle_chip",
@@ -916,7 +909,7 @@ private fun UnitsAndClockSectionCard(
         label = if (settings.use24HourClock) "24-Hour" else "12-Hour",
         selected = true,
         accentColor = accentColor,
-        leadingIcon = Icons.Rounded.SwapHoriz,
+        leadingIcon = ImageVector.vectorResource(R.drawable.ic_swap_horiz),
         modifier = Modifier.weight(1f),
         centerContent = true,
         testTag = "clock_toggle_chip",
@@ -941,7 +934,7 @@ private fun DisplayPanelsSectionCard(
 ) {
   SettingsSectionCard {
     SectionHeader(
-      icon = Icons.Rounded.DashboardCustomize,
+      icon = ImageVector.vectorResource(R.drawable.ic_dashboard_customize),
       title = "Display Panels & Alerts",
       tint = accentColor,
     )
@@ -963,7 +956,7 @@ private fun DisplayPanelsSectionCard(
         label = if (settings.showSevereWeatherAlerts) "Severe Alerts: ON" else "Severe Alerts: OFF",
         selected = settings.showSevereWeatherAlerts,
         accentColor = accentColor,
-        leadingIcon = Icons.Rounded.WarningAmber,
+        leadingIcon = ImageVector.vectorResource(R.drawable.ic_warning_amber),
         modifier = Modifier.weight(1f),
         centerContent = true,
         testTag = "toggle_severe_alerts_chip",
@@ -1107,7 +1100,7 @@ private fun MotionAndShieldSectionCard(
 ) {
   SettingsSectionCard {
     SectionHeader(
-      icon = Icons.Rounded.OpenWith,
+      icon = ImageVector.vectorResource(R.drawable.ic_open_with),
       title = "Motion & Burn-In Shield",
       tint = accentColor,
     )
@@ -1142,7 +1135,7 @@ private fun MotionAndShieldSectionCard(
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       Icon(
-        imageVector = Icons.Rounded.Shield,
+        imageVector = ImageVector.vectorResource(R.drawable.ic_shield),
         contentDescription = null,
         tint = accentColor,
         modifier = Modifier.size(16.dp),
@@ -1183,7 +1176,7 @@ private fun AppearanceSectionCard(
 ) {
   SettingsSectionCard {
     SectionHeader(
-      icon = Icons.Rounded.Palette,
+      icon = ImageVector.vectorResource(R.drawable.ic_palette),
       title = "Text Color",
       tint = accentColor,
     )
@@ -1359,7 +1352,7 @@ private fun AppUpdatesSectionCard(
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       SectionHeader(
-        icon = Icons.Rounded.SystemUpdate,
+        icon = ImageVector.vectorResource(R.drawable.ic_system_update),
         title = "App Updates",
         tint = accentColor,
       )
@@ -1519,7 +1512,7 @@ private fun AppUpdatesSectionCard(
           )
         } else {
           Icon(
-            imageVector = Icons.Rounded.SystemUpdate,
+            imageVector = ImageVector.vectorResource(R.drawable.ic_system_update),
             contentDescription = null,
             tint = accentColor,
             modifier = Modifier.size(18.dp),
@@ -1573,7 +1566,7 @@ private fun AppUpdatesSectionCard(
             ),
         ) {
           Icon(
-            imageVector = Icons.Rounded.SystemUpdate,
+            imageVector = ImageVector.vectorResource(R.drawable.ic_system_update),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
           )
@@ -1621,7 +1614,7 @@ private fun AppUpdatesSectionCard(
             ),
         ) {
           Icon(
-            imageVector = Icons.Rounded.Shield,
+            imageVector = ImageVector.vectorResource(R.drawable.ic_shield),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
           )
@@ -1672,7 +1665,7 @@ private fun AppUpdatesSectionCard(
             ),
         ) {
           Icon(
-            imageVector = Icons.Rounded.SystemUpdate,
+            imageVector = ImageVector.vectorResource(R.drawable.ic_system_update),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
           )

@@ -146,8 +146,23 @@ jobs:
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "Building PlasmaGuard Weather v$VERSION_NAME (versionCode=$VERSION_CODE)"
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug -PversionCode=${{ steps.version.outputs.version_code }} -PversionName=${{ steps.version.outputs.version_name }} -PgithubRepo=${{ github.repository }} --no-daemon
+      - name: Build optimized release APK
+        run: |
+          rm -f ci-upload.jks
+          keytool -importkeystore -noprompt \
+            -srckeystore debug.keystore \
+            -srcstorepass android \
+            -srcalias androiddebugkey \
+            -destkeystore ci-upload.jks \
+            -deststoretype PKCS12 \
+            -deststorepass android \
+            -destalias upload \
+            -destkeypass android
+          KEYSTORE_PATH="$PWD/ci-upload.jks" \
+          STORE_PASSWORD=android \
+          KEY_PASSWORD=android \
+          gradle :app:assembleRelease -PversionCode=${{ steps.version.outputs.version_code }} -PversionName=${{ steps.version.outputs.version_name }} -PgithubRepo=${{ github.repository }} --no-daemon
+          rm -f ci-upload.jks
 
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest -PversionCode=${{ steps.version.outputs.version_code }} -PversionName=${{ steps.version.outputs.version_name }} -PgithubRepo=${{ github.repository }} --no-daemon
@@ -155,7 +170,7 @@ jobs:
       - name: Package downloadable APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/PlasmaGuardWeather-v${{ steps.version.outputs.version_name }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/PlasmaGuardWeather-v${{ steps.version.outputs.version_name }}.apk"
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4

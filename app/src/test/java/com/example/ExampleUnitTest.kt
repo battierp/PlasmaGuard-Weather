@@ -514,4 +514,101 @@ class ExampleUnitTest {
     assertTrue(manual.fetchAirQuality)
     assertTrue(manual.fetchAlerts)
   }
+
+  @Test
+  fun `persisted per-city cache prunes removed cities, prefers active units, and round-trips via moshi`() {
+    val seattle = SavedLocation("Seattle", "WA", "US", 47.6062, -122.3321)
+    val denver = SavedLocation("Denver", "CO", "US", 39.7392, -104.9903)
+    val removed = SavedLocation("Miami", "FL", "US", 25.7617, -80.1918)
+
+    fun makeEntry(loc: SavedLocation, tempUnit: com.example.data.model.TemperatureUnit, ts: Long) =
+      com.example.data.repository.CityWeatherCacheEntry(
+        snapshot =
+          com.example.data.model.WeatherSnapshot(
+            locationName = loc.name,
+            latitude = loc.latitude,
+            longitude = loc.longitude,
+            currentTemp = 60,
+            feelsLikeTemp = 60,
+            todayHighTemp = 65,
+            todayLowTemp = 50,
+            humidityPercent = 50,
+            windSpeed = 5,
+            windUnitLabel = "mph",
+            tempUnit = tempUnit,
+            currentCondition = WeatherCondition.SUNNY,
+            hourlySlots = emptyList(),
+            dailyForecasts = emptyList(),
+            fetchedAtEpochMs = ts,
+          ),
+        lastCoreFetchEpochMs = ts,
+        last7DayFetchEpochMs = ts,
+        includedTemp24h = true,
+        includedPrecip12h = true,
+        includedWind12h = true,
+        includedAirQuality = true,
+        includedSevereAlerts = true,
+        has7DayData = true,
+      )
+
+    val cache =
+      mapOf(
+        com.example.data.repository.CityCacheKey.from(
+          seattle.latitude,
+          seattle.longitude,
+          com.example.data.model.TemperatureUnit.CELSIUS,
+          WindSpeedUnit.MPH,
+        ) to makeEntry(seattle, com.example.data.model.TemperatureUnit.CELSIUS, 2_000L),
+        com.example.data.repository.CityCacheKey.from(
+          seattle.latitude,
+          seattle.longitude,
+          com.example.data.model.TemperatureUnit.FAHRENHEIT,
+          WindSpeedUnit.MPH,
+        ) to makeEntry(seattle, com.example.data.model.TemperatureUnit.FAHRENHEIT, 1_000L),
+        com.example.data.repository.CityCacheKey.from(
+          denver.latitude,
+          denver.longitude,
+          com.example.data.model.TemperatureUnit.FAHRENHEIT,
+          WindSpeedUnit.MPH,
+        ) to makeEntry(denver, com.example.data.model.TemperatureUnit.FAHRENHEIT, 1_500L),
+        com.example.data.repository.CityCacheKey.from(
+          removed.latitude,
+          removed.longitude,
+          com.example.data.model.TemperatureUnit.FAHRENHEIT,
+          WindSpeedUnit.MPH,
+        ) to makeEntry(removed, com.example.data.model.TemperatureUnit.FAHRENHEIT, 3_000L),
+      )
+
+    val settings =
+      UserSettings(
+        cityName = seattle.name,
+        latitude = seattle.latitude,
+        longitude = seattle.longitude,
+        temperatureUnit = com.example.data.model.TemperatureUnit.FAHRENHEIT,
+        windSpeedUnit = WindSpeedUnit.MPH,
+        savedLocations = listOf(seattle, denver),
+      )
+
+    val pruned =
+      com.example.data.repository.buildPrunedPersistedCityCache(
+        cache = cache,
+        savedLocations = settings.savedLocations,
+        activeSettings = settings,
+      )
+
+    assertEquals(2, pruned.size)
+    assertFalse(pruned.any { it.snapshot.locationName == "Miami" })
+    val seattleEntry = pruned.first { it.snapshot.locationName == "Seattle" }
+    assertEquals(com.example.data.model.TemperatureUnit.FAHRENHEIT, seattleEntry.tempUnit)
+
+    val moshi = com.squareup.moshi.Moshi.Builder().build()
+    val listType =
+      com.squareup.moshi.Types.newParameterizedType(
+        List::class.java,
+        com.example.data.model.PersistedCityWeatherEntry::class.java,
+      )
+    val adapter = moshi.adapter<List<com.example.data.model.PersistedCityWeatherEntry>>(listType)
+    val decoded = adapter.fromJson(adapter.toJson(pruned))
+    assertEquals(pruned, decoded)
+  }
 }

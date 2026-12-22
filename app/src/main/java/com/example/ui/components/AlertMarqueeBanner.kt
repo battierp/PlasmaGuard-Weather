@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,7 +52,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.AlertTickerSpeed
 import com.example.data.model.WeatherAlert
 import com.example.ui.theme.BrightCoral
@@ -156,7 +157,7 @@ private fun AlertSeverityPill(
       horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
       Icon(
-        imageVector = Icons.Rounded.WarningAmber,
+        imageVector = ImageVector.vectorResource(R.drawable.ic_warning_amber),
         contentDescription = "Weather Alert",
         tint = alertTint,
         modifier = Modifier.size(if (isCompact) 16.dp else 20.dp),

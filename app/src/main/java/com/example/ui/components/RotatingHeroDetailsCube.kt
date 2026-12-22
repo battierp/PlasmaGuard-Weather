@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Air
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,8 +38,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.data.model.WeatherSnapshot
 import com.example.data.model.formatSunTimeLabel
 import kotlin.math.PI
@@ -219,7 +219,7 @@ internal fun RotatingHeroDetailsCube(
                   horizontalArrangement = Arrangement.spacedBy(inlineGap),
                 ) {
                   Icon(
-                    imageVector = Icons.Rounded.WaterDrop,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_water_drop),
                     contentDescription = "Humidity",
                     tint = plasma.secondaryAccent,
                     modifier = Modifier.size(detailIconDp),
@@ -237,7 +237,7 @@ internal fun RotatingHeroDetailsCube(
                   horizontalArrangement = Arrangement.spacedBy(inlineGap),
                 ) {
                   Icon(
-                    imageVector = Icons.Rounded.Air,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_air),
                     contentDescription = "Wind speed",
                     tint = plasma.secondaryAccent,
                     modifier = Modifier.size(detailIconDp),

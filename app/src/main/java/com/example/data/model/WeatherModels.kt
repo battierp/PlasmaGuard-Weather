@@ -169,6 +169,23 @@ data class WeatherSnapshot(
   val isCached: Boolean = false,
 )
 
+@JsonClass(generateAdapter = true)
+data class PersistedCityWeatherEntry(
+  val latKey: Long,
+  val lonKey: Long,
+  val tempUnit: TemperatureUnit,
+  val windUnit: WindSpeedUnit,
+  val snapshot: WeatherSnapshot,
+  val lastCoreFetchEpochMs: Long,
+  val last7DayFetchEpochMs: Long? = null,
+  val includedTemp24h: Boolean,
+  val includedPrecip12h: Boolean,
+  val includedWind12h: Boolean,
+  val includedAirQuality: Boolean,
+  val includedSevereAlerts: Boolean,
+  val has7DayData: Boolean,
+)
+
 data class CitySearchResult(
   val name: String,
   val admin1: String?,

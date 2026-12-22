@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.data.local.MAX_SAVED_LOCATIONS
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.local.UserSettings
 import com.example.data.model.CitySearchResult
@@ -9,6 +10,8 @@ import com.example.data.model.HourlyMetricSlot
 import com.example.data.model.HourlySlot
 import com.example.data.model.OpenMeteoAirQualityResponse
 import com.example.data.model.OpenMeteoForecastResponse
+import com.example.data.model.PersistedCityWeatherEntry
+import com.example.data.model.SavedLocation
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.WeatherAlert
 import com.example.data.model.WeatherCondition
@@ -18,12 +21,15 @@ import com.example.data.remote.NetworkModule
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 const val CORE_WEATHER_REFRESH_INTERVAL_MS = 20L * 60L * 1000L
@@ -152,11 +158,110 @@ fun planCityFetch(
   )
 }
 
+fun buildPrunedPersistedCityCache(
+  cache: Map<CityCacheKey, CityWeatherCacheEntry>,
+  savedLocations: List<SavedLocation>,
+  activeSettings: UserSettings,
+  maxCount: Int = MAX_SAVED_LOCATIONS,
+): List<PersistedCityWeatherEntry> {
+  val allowedCoords =
+    buildList<Pair<Long, Long>> {
+      savedLocations.forEach { loc ->
+        val latKey = (loc.latitude * 10_000.0).roundToLong()
+        val lonKey = (loc.longitude * 10_000.0).roundToLong()
+        if (none { abs(it.first - latKey) < 100L && abs(it.second - lonKey) < 100L }) {
+          add(latKey to lonKey)
+        }
+      }
+      val activeLatKey = (activeSettings.latitude * 10_000.0).roundToLong()
+      val activeLonKey = (activeSettings.longitude * 10_000.0).roundToLong()
+      if (none { abs(it.first - activeLatKey) < 100L && abs(it.second - activeLonKey) < 100L }) {
+        add(activeLatKey to activeLonKey)
+      }
+    }
+
+  val selected = ArrayList<PersistedCityWeatherEntry>(maxCount)
+  for ((targetLatKey, targetLonKey) in allowedCoords) {
+    if (selected.size >= maxCount) break
+    val candidates =
+      cache.entries.filter { (key, _) ->
+        abs(key.latKey - targetLatKey) < 100L && abs(key.lonKey - targetLonKey) < 100L
+      }
+    val best =
+      candidates.firstOrNull { (key, _) ->
+        key.tempUnit == activeSettings.temperatureUnit &&
+          key.windUnit == activeSettings.windSpeedUnit
+      } ?: candidates.maxByOrNull { (_, entry) -> entry.lastCoreFetchEpochMs }
+        ?: continue
+
+    val (key, entry) = best
+    selected +=
+      PersistedCityWeatherEntry(
+        latKey = key.latKey,
+        lonKey = key.lonKey,
+        tempUnit = key.tempUnit,
+        windUnit = key.windUnit,
+        snapshot = entry.snapshot,
+        lastCoreFetchEpochMs = entry.lastCoreFetchEpochMs,
+        last7DayFetchEpochMs = entry.last7DayFetchEpochMs,
+        includedTemp24h = entry.includedTemp24h,
+        includedPrecip12h = entry.includedPrecip12h,
+        includedWind12h = entry.includedWind12h,
+        includedAirQuality = entry.includedAirQuality,
+        includedSevereAlerts = entry.includedSevereAlerts,
+        has7DayData = entry.has7DayData,
+      )
+  }
+  return selected
+}
+
 class WeatherRepository(
   private val prefsRepo: UserPreferencesRepository,
 ) {
   val settingsFlow: Flow<UserSettings> = prefsRepo.settingsFlow
   private val cityCache = ConcurrentHashMap<CityCacheKey, CityWeatherCacheEntry>()
+  private val hydrateMutex = Mutex()
+  @Volatile private var diskCacheHydrated = false
+
+  suspend fun hydrateDiskCacheIfNeeded() {
+    if (diskCacheHydrated) return
+    hydrateMutex.withLock {
+      if (diskCacheHydrated) return
+      val persisted = prefsRepo.loadCachedCityMap()
+      for (item in persisted) {
+        val key =
+          CityCacheKey(
+            latKey = item.latKey,
+            lonKey = item.lonKey,
+            tempUnit = item.tempUnit,
+            windUnit = item.windUnit,
+          )
+        cityCache.putIfAbsent(
+          key,
+          CityWeatherCacheEntry(
+            snapshot = item.snapshot,
+            lastCoreFetchEpochMs = item.lastCoreFetchEpochMs,
+            last7DayFetchEpochMs = item.last7DayFetchEpochMs,
+            includedTemp24h = item.includedTemp24h,
+            includedPrecip12h = item.includedPrecip12h,
+            includedWind12h = item.includedWind12h,
+            includedAirQuality = item.includedAirQuality,
+            includedSevereAlerts = item.includedSevereAlerts,
+            has7DayData = item.has7DayData,
+          ),
+        )
+      }
+      diskCacheHydrated = true
+    }
+  }
+
+  suspend fun loadBestCached(settings: UserSettings): WeatherSnapshot? =
+    withContext(Dispatchers.IO) {
+      hydrateDiskCacheIfNeeded()
+      getMemoryCachedSnapshot(settings) ?: prefsRepo.loadCachedWeather()?.let { legacy ->
+        applyVisibilityFilters(legacy, settings)
+      }
+    }
 
   fun getMemoryCachedSnapshot(settings: UserSettings): WeatherSnapshot? {
     val key =
@@ -199,6 +304,7 @@ class WeatherRepository(
             settings
           }
 
+        hydrateDiskCacheIfNeeded()
         val windUnit = activeSettings.windSpeedUnit
         val cacheKey =
           CityCacheKey.from(
@@ -348,6 +454,15 @@ class WeatherRepository(
               },
           )
         cityCache[cacheKey] = updatedEntry
+        runCatching {
+          val pruned =
+            buildPrunedPersistedCityCache(
+              cache = cityCache,
+              savedLocations = activeSettings.savedLocations,
+              activeSettings = activeSettings,
+            )
+          prefsRepo.saveCachedCityMap(pruned)
+        }
 
         val visibleSnapshot = applyVisibilityFilters(fullSnapshot, activeSettings)
         if (persistSnapshot) {

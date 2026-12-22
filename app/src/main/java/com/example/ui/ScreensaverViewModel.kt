@@ -37,11 +37,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface WeatherUiState {
   data object Loading : WeatherUiState
@@ -91,8 +94,15 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
   private val prefsRepo = UserPreferencesRepository(application, NetworkModule.moshi)
   private val weatherRepo = WeatherRepository.getInstance(application)
 
+  private val sharedSettings =
+    weatherRepo.settingsFlow.shareIn(
+      scope = viewModelScope,
+      started = SharingStarted.Eagerly,
+      replay = 1,
+    )
+
   val settings: StateFlow<UserSettings> =
-    prefsRepo.settingsFlow.stateIn(
+    sharedSettings.stateIn(
       scope = viewModelScope,
       started = SharingStarted.Eagerly,
       initialValue = UserSettings(),
@@ -118,16 +128,19 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
   private var updateCheckJob: Job? = null
   private var lastCompletedSearchQuery: String = ""
 
+  private var initialOtherCitiesDeferredDone = false
+
   init {
     viewModelScope.launch {
-      val cached = weatherRepo.loadCached()
-      if (cached != null) {
+      val initialSettings = sharedSettings.first()
+      val cached = weatherRepo.loadBestCached(initialSettings)
+      if (cached != null && _weatherState.value !is WeatherUiState.Ready) {
         _weatherState.value = WeatherUiState.Ready(cached)
       }
     }
 
     viewModelScope.launch {
-      prefsRepo.settingsFlow
+      sharedSettings
         .map { it.use24HourClock }
         .distinctUntilChanged()
         .collect { use24Hour ->
@@ -136,13 +149,14 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     viewModelScope.launch {
-      prefsRepo.settingsFlow
+      sharedSettings
         .distinctUntilChangedBy {
           "${it.latitude}:${it.longitude}:${it.temperatureUnit.name}:${it.windSpeedUnit.name}:" +
             "${it.show7DayForecast}:${it.showBottomBarTemp24h}:${it.showBottomBarWind}:" +
             "${it.showBottomBarAirQuality}:${it.showBottomBarPrecipitation}:${it.showSevereWeatherAlerts}:${it.hasExplicitLocation}"
         }
         .collectLatest { currentSettings ->
+          weatherRepo.hydrateDiskCacheIfNeeded()
           weatherRepo.getMemoryCachedSnapshot(currentSettings)?.let { cached ->
             _weatherState.value = WeatherUiState.Ready(cached)
           }
@@ -150,9 +164,9 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    // Keep all saved cities warmed on initial load / list changes without re-fetching fresh cities
+    // Keep all saved cities warmed without delaying initial startup / first frame
     viewModelScope.launch {
-      prefsRepo.settingsFlow
+      sharedSettings
         .distinctUntilChangedBy {
           "${it.savedLocations.map { loc -> "${loc.latitude},${loc.longitude}" }}:" +
             "${it.temperatureUnit.name}:${it.windSpeedUnit.name}:${it.show7DayForecast}:" +
@@ -161,6 +175,13 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
         }
         .collectLatest { currentSettings ->
           if (currentSettings.savedLocations.size > 1) {
+            if (!initialOtherCitiesDeferredDone) {
+              withTimeoutOrNull(8_000L) {
+                weatherState.first { it is WeatherUiState.Ready || it is WeatherUiState.Error }
+              }
+              delay(2_500L)
+              initialOtherCitiesDeferredDone = true
+            }
             weatherRepo.refreshOtherSavedLocations(
               settings = currentSettings,
               trigger = WeatherRefreshTrigger.AUTO_OR_CACHE,
@@ -171,7 +192,7 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
 
     // Auto-rotate through saved locations when enabled and >1 location is saved
     viewModelScope.launch {
-      prefsRepo.settingsFlow
+      sharedSettings
         .map { it.autoRotateLocations to it.savedLocations }
         .distinctUntilChanged()
         .collectLatest { (autoRotate, locations) ->

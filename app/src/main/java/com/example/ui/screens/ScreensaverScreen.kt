@@ -33,15 +33,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.OpenWith
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -111,7 +105,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.IntSize
+import com.example.R
 import com.example.data.local.UserSettings
 import com.example.data.model.DailyForecast
 import com.example.data.model.DriftMotionMode
@@ -399,7 +396,7 @@ fun ScreensaverRoute(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Icon(
-                imageVector = Icons.Rounded.ChevronLeft,
+                imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_left),
                 contentDescription = null,
                 tint = plasma.primaryAccent,
                 modifier = Modifier.size(18.dp),
@@ -410,7 +407,7 @@ fun ScreensaverRoute(
                 color = plasma.primaryTextColor,
               )
               Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+                imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right),
                 contentDescription = null,
                 tint = plasma.primaryAccent,
                 modifier = Modifier.size(18.dp),
@@ -442,7 +439,7 @@ fun ScreensaverRoute(
                 border = BorderStroke(1.dp, plasma.primaryAccent.copy(alpha = 0.45f)),
               ) {
                 Icon(
-                  imageVector = Icons.Rounded.Tv,
+                  imageVector = ImageVector.vectorResource(R.drawable.ic_tv),
                   contentDescription = null,
                   tint = plasma.primaryAccent,
                   modifier = Modifier.size(16.dp),
@@ -734,7 +731,7 @@ private fun TvPreviewPhoneStage(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Icon(
-          imageVector = Icons.Rounded.Tv,
+          imageVector = ImageVector.vectorResource(R.drawable.ic_tv),
           contentDescription = null,
           tint = plasma.primaryAccent,
           modifier = Modifier.size(20.dp),
@@ -894,7 +891,7 @@ private fun TvPreviewPhoneStage(
                   modifier = Modifier.minimumInteractiveComponentSize().testTag("preview_prev_city_button"),
                 ) {
                   Icon(
-                    imageVector = Icons.Rounded.ChevronLeft,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_left),
                     contentDescription = "Previous saved city",
                     tint = plasma.primaryAccent,
                   )
@@ -909,7 +906,7 @@ private fun TvPreviewPhoneStage(
                   modifier = Modifier.minimumInteractiveComponentSize().testTag("preview_next_city_button"),
                 ) {
                   Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right),
                     contentDescription = "Next saved city",
                     tint = plasma.primaryAccent,
                   )
@@ -937,7 +934,7 @@ private fun TvPreviewPhoneStage(
             border = BorderStroke(1.dp, AuroraCyan.copy(alpha = 0.55f)),
           ) {
             Icon(
-              imageVector = Icons.Rounded.OpenWith,
+              imageVector = ImageVector.vectorResource(R.drawable.ic_open_with),
               contentDescription = null,
               tint = AuroraCyan,
               modifier = Modifier.size(16.dp),
@@ -957,7 +954,7 @@ private fun TvPreviewPhoneStage(
               border = BorderStroke(1.dp, SubtleOutline),
             ) {
               Icon(
-                imageVector = Icons.Rounded.Palette,
+                imageVector = ImageVector.vectorResource(R.drawable.ic_palette),
                 contentDescription = null,
                 tint = plasma.primaryAccent,
                 modifier = Modifier.size(16.dp),
@@ -1036,7 +1033,7 @@ private fun TvPreviewPhoneStage(
             border = BorderStroke(1.dp, SubtleOutline),
           ) {
             Icon(
-              imageVector = Icons.Rounded.Smartphone,
+              imageVector = ImageVector.vectorResource(R.drawable.ic_smartphone),
               contentDescription = null,
               tint = MutedSlateText,
               modifier = Modifier.size(16.dp),

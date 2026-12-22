@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AlertTickerSpeed
 import com.example.data.model.DriftIntensity
 import com.example.data.model.DriftMotionMode
+import com.example.data.model.PersistedCityWeatherEntry
 import com.example.data.model.SavedLocation
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.TextColorOption
@@ -81,12 +82,17 @@ class UserPreferencesRepository(
     val SAVED_LOCATIONS_JSON = stringPreferencesKey("saved_locations_v1_json")
     val AUTO_ROTATE_LOCATIONS = booleanPreferencesKey("auto_rotate_locations")
     val CACHED_WEATHER_JSON = stringPreferencesKey("cached_weather_v6_json")
+    val CACHED_CITY_WEATHER_MAP_JSON = stringPreferencesKey("cached_city_weather_v1_json")
   }
 
   private val snapshotAdapter by lazy { moshi.adapter(WeatherSnapshot::class.java) }
   private val savedLocationsAdapter by lazy {
     val listType = Types.newParameterizedType(List::class.java, SavedLocation::class.java)
     moshi.adapter<List<SavedLocation>>(listType)
+  }
+  private val persistedCityCacheAdapter by lazy {
+    val listType = Types.newParameterizedType(List::class.java, PersistedCityWeatherEntry::class.java)
+    moshi.adapter<List<PersistedCityWeatherEntry>>(listType)
   }
 
   val settingsFlow: Flow<UserSettings> =
@@ -304,6 +310,18 @@ class UserPreferencesRepository(
   suspend fun loadCachedWeather(): WeatherSnapshot? {
     val json = context.dataStore.data.first()[Keys.CACHED_WEATHER_JSON] ?: return null
     return runCatching { snapshotAdapter.fromJson(json)?.copy(isCached = true) }.getOrNull()
+  }
+
+  suspend fun saveCachedCityMap(entries: List<PersistedCityWeatherEntry>) {
+    val json = persistedCityCacheAdapter.toJson(entries)
+    context.dataStore.edit { prefs ->
+      prefs[Keys.CACHED_CITY_WEATHER_MAP_JSON] = json
+    }
+  }
+
+  suspend fun loadCachedCityMap(): List<PersistedCityWeatherEntry> {
+    val json = context.dataStore.data.first()[Keys.CACHED_CITY_WEATHER_MAP_JSON] ?: return emptyList()
+    return runCatching { persistedCityCacheAdapter.fromJson(json).orEmpty() }.getOrDefault(emptyList())
   }
 
   private fun parseSavedLocations(json: String?): List<SavedLocation> {
