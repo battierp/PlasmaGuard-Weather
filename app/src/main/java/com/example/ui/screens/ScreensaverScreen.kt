@@ -172,6 +172,11 @@ fun ScreensaverRoute(
     }
   }
 
+  val configuration = LocalConfiguration.current
+  val isTvUiMode =
+    (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+  val enablePulse = weatherState !is WeatherUiState.Ready || (!isDreamMode && !isTvUiMode)
+
   val plasma =
     rememberPlasmaShieldState(
       driftIntensity = settings.driftIntensity,
@@ -179,6 +184,7 @@ fun ScreensaverRoute(
       textColorOption = settings.textColorOption,
       maxTravelXDp = dynamicDriftBounds?.first ?: settings.driftIntensity.maxOffsetDp,
       maxTravelYDp = dynamicDriftBounds?.second ?: (settings.driftIntensity.maxOffsetDp * 0.65f),
+      enablePulse = enablePulse,
     )
 
   var tvFramePreviewOnPhone by rememberSaveable { mutableStateOf(true) }
@@ -206,10 +212,6 @@ fun ScreensaverRoute(
       showSettingsButton = false
     }
   }
-
-  val configuration = LocalConfiguration.current
-  val isTvUiMode =
-    (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
 
   BoxWithConstraints(
     modifier =
@@ -1622,7 +1624,6 @@ private fun HeroWeatherClusterContent(
   ) {
     // Location alone on top line | Day/Date + Clock below with matching fonts
     Column(
-      modifier = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy((2f * scaleFactor).dp),
     ) {
@@ -1717,13 +1718,11 @@ private fun HeroWeatherClusterContent(
           minFontSize = condMinSp,
           modifier =
             Modifier.widthIn(max = condMaxWidthDp)
-              .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
               .testTag("current_condition_text"),
         )
       }
 
       Column(
-        modifier = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy((if (isCompact) 2f else 3f * scaleFactor).dp),
       ) {
@@ -1887,8 +1886,7 @@ private fun MultiDayForecastPanel(
   ) {
     Column(
       modifier =
-        Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-          .then(if (fillVertical) Modifier.fillMaxSize() else Modifier)
+        Modifier.then(if (fillVertical) Modifier.fillMaxSize() else Modifier)
           .padding(
             horizontal = 8.dp,
             vertical = if (cardCompact) 6.dp else if (expandedVertical) 12.dp else 8.dp,

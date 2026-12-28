@@ -238,7 +238,7 @@ fun RotatingHourlyCubePanel(
               )
               .graphicsLayer {
                 compositingStrategy =
-                  if (isCurrent || isNext) CompositingStrategy.Offscreen
+                  if (isAnimating && (isCurrent || isNext)) CompositingStrategy.Offscreen
                   else CompositingStrategy.Auto
                 val h = size.height
                 if (!isAnimating || h <= 0f) {
@@ -247,13 +247,7 @@ fun RotatingHourlyCubePanel(
                   rotationX = 0f
                   scaleX = 1f
                   scaleY = 1f
-                  // Next face sits pre-rendered directly behind the opaque black current face
-                  alpha =
-                    when {
-                      isCurrent -> 1f
-                      isNext -> 0.01f
-                      else -> 0f
-                    }
+                  alpha = if (isCurrent) 1f else 0f
                 } else if (isCurrent) {
                   val rawP = rollProgress.value.coerceIn(0f, 1f)
                   val p = if (rollDirection >= 0) rawP else (1f - rawP)
@@ -1068,8 +1062,13 @@ private fun AqiRingGlyph(
     // Subtle clean-air breeze lines in center
     val lineW = (w * 0.055f).coerceAtLeast(1.6f)
     val xs = radius * 0.42f
-    val ys = listOf(cy - radius * 0.16f, cy + radius * 0.04f, cy + radius * 0.24f)
-    ys.forEachIndexed { idx, y ->
+    for (idx in 0 until 3) {
+      val y =
+        when (idx) {
+          0 -> cy - radius * 0.16f
+          1 -> cy + radius * 0.04f
+          else -> cy + radius * 0.24f
+        }
       val shift = if (idx == 1) radius * 0.08f else 0f
       drawLine(
         color = ringColor.copy(alpha = 0.72f - idx * 0.12f),

@@ -111,7 +111,7 @@ private val RainbowBounceSpectrum =
   )
 
 private const val RAINBOW_TIMER_MS_PER_COLOR = 12_000L
-private const val RAINBOW_COLOR_STEP_MS = 200L
+private const val RAINBOW_COLOR_STEP_MS = 1_000L
 
 internal class FrameDeltaSmoother {
   private var smoothedDeltaNanos: Double = 0.0
@@ -212,6 +212,7 @@ fun rememberPlasmaShieldState(
   textColorOption: TextColorOption,
   maxTravelXDp: Float = driftIntensity.maxOffsetDp,
   maxTravelYDp: Float = driftIntensity.maxOffsetDp * 0.65f,
+  enablePulse: Boolean = false,
 ): PlasmaShieldState {
   var rainbowBucketMs by remember { mutableLongStateOf(0L) }
   var bounceColorIndex by remember { mutableIntStateOf(0) }
@@ -224,6 +225,7 @@ fun rememberPlasmaShieldState(
   val currentTextColorOption by rememberUpdatedState(textColorOption)
   val currentMaxXDp by rememberUpdatedState(maxTravelXDp)
   val currentMaxYDp by rememberUpdatedState(maxTravelYDp)
+  val currentEnablePulse by rememberUpdatedState(enablePulse)
 
   LaunchedEffect(Unit) {
     val startFrameNanos = withFrameNanos { it }
@@ -314,8 +316,10 @@ fun rememberPlasmaShieldState(
           offsetYDpFloatState.floatValue = edgeY.toFloat()
         }
 
-        val tSec = elapsedMs / 1000.0
-        pulseFractionState.floatValue = (0.5f + 0.5f * sin(tSec * (2.0 * PI / 6.0))).toFloat()
+        if (currentEnablePulse) {
+          val tSec = elapsedMs / 1000.0
+          pulseFractionState.floatValue = (0.5f + 0.5f * sin(tSec * (2.0 * PI / 6.0))).toFloat()
+        }
       }
     }
   }
@@ -387,7 +391,9 @@ fun rememberPlasmaShieldState(
       pulseState = pulseFractionState,
     )
   }
-  shieldState.colors = colors
+  if (shieldState.colors != colors) {
+    shieldState.colors = colors
+  }
   return shieldState
 }
 

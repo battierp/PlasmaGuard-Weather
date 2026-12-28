@@ -247,6 +247,7 @@ internal fun GpuTiledMarqueeTicker(
   var viewportWidthPx by remember { mutableIntStateOf(0) }
   var pillWidthPx by remember { mutableIntStateOf(0) }
   val scrollOffsetPx = remember { mutableFloatStateOf(0f) }
+  val tintFilterCache = remember { TintFilterCache() }
 
   val itemWidthPx = pillWidthPx + (if (pillWidthPx > 0) pillGapPx else 0) + textWidthPx
   val shouldScroll = viewportWidthPx > 0 && itemWidthPx > 0 && (alwaysScroll || itemWidthPx > viewportWidthPx)
@@ -305,11 +306,14 @@ internal fun GpuTiledMarqueeTicker(
             val viewportW = size.width
             if (viewportW <= 0f) return@drawBehind
             val tintColor = textColorProvider()
-            val colorFilter = ColorFilter.tint(tintColor)
+            val colorFilter = tintFilterCache.get(tintColor)
             val textOffsetInItem = (pillWidthPx + (if (pillWidthPx > 0) pillGapPx else 0)).toFloat()
             val textTopY = ((size.height - textHeightPx) / 2f).coerceAtLeast(0f)
 
-            val drawCopyAt = { copyOriginX: Float ->
+            val copyCount = if (!shouldScroll) 1 else 2
+            val offset = if (!shouldScroll) 0f else scrollOffsetPx.floatValue
+            for (copyIdx in 0 until copyCount) {
+              val copyOriginX = if (copyIdx == 0) -offset else (currentCyclePx - offset)
               val copyTextStart = copyOriginX + textOffsetInItem
               for (i in tiles.indices) {
                 val tile = tiles[i]
@@ -323,14 +327,6 @@ internal fun GpuTiledMarqueeTicker(
                   )
                 }
               }
-            }
-
-            if (!shouldScroll) {
-              drawCopyAt(0f)
-            } else {
-              val offset = scrollOffsetPx.floatValue
-              drawCopyAt(-offset)
-              drawCopyAt(currentCyclePx - offset)
             }
           },
     ) { measurables, constraints ->
@@ -356,11 +352,11 @@ internal fun GpuTiledMarqueeTicker(
           primaryPill.placeRelative(0, pillY)
         } else {
           primaryPill.placeWithLayer(0, pillY) {
-            compositingStrategy = CompositingStrategy.Offscreen
+            compositingStrategy = CompositingStrategy.Auto
             translationX = -scrollOffsetPx.floatValue
           }
           secondaryPill.placeWithLayer(0, pillY) {
-            compositingStrategy = CompositingStrategy.Offscreen
+            compositingStrategy = CompositingStrategy.Auto
             translationX = totalCycle - scrollOffsetPx.floatValue
           }
         }
@@ -401,6 +397,20 @@ internal fun GpuTiledMarqueeTicker(
               }
             }
       )
+    }
+  }
+}
+
+private class TintFilterCache {
+  private var lastColor: Color = Color.Unspecified
+  private var lastFilter: ColorFilter? = null
+
+  fun get(color: Color): ColorFilter {
+    val existing = lastFilter
+    if (existing != null && lastColor == color) return existing
+    return ColorFilter.tint(color).also {
+      lastColor = color
+      lastFilter = it
     }
   }
 }

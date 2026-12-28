@@ -152,6 +152,7 @@ private class GlyphRenderCache {
 private val StaticZeroPhase: State<Float> = mutableFloatStateOf(0f)
 private val FogRowFractions = floatArrayOf(0.22f, 0.50f, 0.78f)
 private val SnowXFractions = floatArrayOf(0.24f, 0.50f, 0.76f)
+private val StormOutlineStroke = Stroke(width = 1f)
 
 @Composable
 fun WeatherGlyph(
@@ -408,7 +409,7 @@ private fun DrawScope.drawStormy(
   val pulseAlpha = 0.58f + 0.42f * sin(phase * 4f * PI.toFloat()).coerceAtLeast(0f)
 
   drawPath(cache.bolt, color = boltColor.copy(alpha = pulseAlpha))
-  drawPath(cache.bolt, color = Color.White.copy(alpha = pulseAlpha * 0.25f), style = Stroke(width = 1f))
+  drawPath(cache.bolt, color = Color.White.copy(alpha = pulseAlpha * 0.25f), style = StormOutlineStroke)
 }
 
 @Composable

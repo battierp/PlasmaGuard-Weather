@@ -144,7 +144,7 @@ internal fun RotatingHeroDetailsCube(
               )
               .graphicsLayer {
                 compositingStrategy =
-                  if (isCurrent || isNext) CompositingStrategy.Offscreen
+                  if (isAnimating && (isCurrent || isNext)) CompositingStrategy.Offscreen
                   else CompositingStrategy.Auto
                 val h = size.height
                 if (!isAnimating || h <= 0f) {
@@ -153,12 +153,7 @@ internal fun RotatingHeroDetailsCube(
                   rotationX = 0f
                   scaleX = 1f
                   scaleY = 1f
-                  alpha =
-                    when {
-                      isCurrent -> 1f
-                      isNext -> 0.01f
-                      else -> 0f
-                    }
+                  alpha = if (isCurrent) 1f else 0f
                 } else if (isCurrent) {
                   val p = rollProgress.value.coerceIn(0f, 1f)
                   val alphaRad = p * (PI.toFloat() / 2f)
