@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -800,7 +801,7 @@ internal fun ScreensaverWeatherCanvas(
               show7Day && showBottomBar -> {
                 // Standard 60 / 40 split: Hero Left + 7-Day Right | Bottom Bar
                 Row(
-                  modifier = Modifier.weight(0.60f).fillMaxWidth(),
+                  modifier = Modifier.weight(0.60f).fillMaxWidth().zIndex(1f),
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
                   Box(
@@ -849,7 +850,7 @@ internal fun ScreensaverWeatherCanvas(
                   expandHeight = true,
                   enabledFaces = enabledBottomBarFaces,
                   manualStepEvents = bottomBarStepEvents,
-                  modifier = Modifier.weight(0.40f).fillMaxWidth(),
+                  modifier = Modifier.weight(0.40f).fillMaxWidth().zIndex(0f),
                 )
               }
 
@@ -889,7 +890,7 @@ internal fun ScreensaverWeatherCanvas(
               else -> {
                 // 7-Day OFF, Bottom Bar ON -> Hero cluster centered cleanly above Bottom Bar with zero bottom clipping
                 Box(
-                  modifier = Modifier.weight(0.62f).fillMaxWidth(),
+                  modifier = Modifier.weight(0.62f).fillMaxWidth().zIndex(1f),
                   contentAlignment = Alignment.Center,
                 ) {
                   HeroWeatherCluster(
@@ -914,7 +915,7 @@ internal fun ScreensaverWeatherCanvas(
                   expandHeight = true,
                   enabledFaces = enabledBottomBarFaces,
                   manualStepEvents = bottomBarStepEvents,
-                  modifier = Modifier.weight(0.38f).fillMaxWidth(),
+                  modifier = Modifier.weight(0.38f).fillMaxWidth().zIndex(0f),
                 )
               }
             }
@@ -927,7 +928,7 @@ internal fun ScreensaverWeatherCanvas(
                   verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                   Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().zIndex(1f),
                     contentAlignment = Alignment.Center,
                   ) {
                     HeroWeatherCluster(
@@ -948,7 +949,7 @@ internal fun ScreensaverWeatherCanvas(
                     isShortHeight = false,
                     fillVertical = false,
                     expandedVertical = false,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().zIndex(1f),
                   )
 
                   RotatingHourlyCubePanel(
@@ -960,7 +961,7 @@ internal fun ScreensaverWeatherCanvas(
                     expandHeight = false,
                     enabledFaces = enabledBottomBarFaces,
                     manualStepEvents = bottomBarStepEvents,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().zIndex(0f),
                   )
                 }
               }
@@ -999,7 +1000,7 @@ internal fun ScreensaverWeatherCanvas(
                   verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                   Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().zIndex(1f),
                     contentAlignment = Alignment.Center,
                   ) {
                     HeroWeatherCluster(
@@ -1022,7 +1023,7 @@ internal fun ScreensaverWeatherCanvas(
                     expandHeight = false,
                     enabledFaces = enabledBottomBarFaces,
                     manualStepEvents = bottomBarStepEvents,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().zIndex(0f),
                   )
                 }
               }

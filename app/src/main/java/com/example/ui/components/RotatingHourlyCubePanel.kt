@@ -113,6 +113,23 @@ private val CubeRollEasing = CubicBezierEasing(0.32f, 0.0f, 0.22f, 1.0f)
 internal fun computeFaceHoldDurationMs(doubleNextHold: Boolean): Long =
   if (doubleNextHold) FACE_HOLD_DURATION_MS * 2L else FACE_HOLD_DURATION_MS
 
+internal data class CubeRollGeometry(
+  val seamY: Float,
+  val fitScale: Float,
+)
+
+internal fun computeCubeRollGeometry(progress: Float, heightPx: Float): CubeRollGeometry {
+  val clampedP = progress.coerceIn(0f, 1f)
+  val alphaRad = clampedP * (PI.toFloat() / 2f)
+  val cosA = cos(alphaRad)
+  val sinA = sin(alphaRad)
+  val span = (cosA + sinA).coerceAtLeast(1f)
+  return CubeRollGeometry(
+    seamY = heightPx * (sinA / span),
+    fitScale = 1f / span,
+  )
+}
+
 internal fun computeTargetFaceIndex(currentIndex: Int, step: Int, count: Int): Int {
   if (count <= 0) return 0
   return (currentIndex + step).mod(count)
@@ -251,41 +268,35 @@ fun RotatingHourlyCubePanel(
                 } else if (isCurrent) {
                   val rawP = rollProgress.value.coerceIn(0f, 1f)
                   val p = if (rollDirection >= 0) rawP else (1f - rawP)
-                  val alphaRad = p * (PI.toFloat() / 2f)
-                  val seamY = (h / 2f) * (1f - cos(alphaRad) + sin(alphaRad))
-                  val protrude = (cos(alphaRad) + sin(alphaRad) - 1f).coerceAtLeast(0f)
-                  val depthScale = 1f + 0.03f * protrude
+                  val geom = computeCubeRollGeometry(progress = p, heightPx = h)
                   if (rollDirection >= 0) {
                     transformOrigin = TransformOrigin(0.5f, 0f)
-                    translationY = seamY
+                    translationY = geom.seamY
                     rotationX = -p * 90f
                   } else {
                     transformOrigin = TransformOrigin(0.5f, 1f)
-                    translationY = seamY - h
+                    translationY = geom.seamY - h
                     rotationX = (1f - p) * 90f
                   }
-                  scaleX = depthScale
-                  scaleY = depthScale
+                  scaleX = 1f
+                  scaleY = geom.fitScale
                   cameraDistance = 20f * density
                   alpha = if (rawP >= 0.995f) 0f else 1f
                 } else if (isNext) {
                   val rawP = rollProgress.value.coerceIn(0f, 1f)
                   val p = if (rollDirection >= 0) rawP else (1f - rawP)
-                  val alphaRad = p * (PI.toFloat() / 2f)
-                  val seamY = (h / 2f) * (1f - cos(alphaRad) + sin(alphaRad))
-                  val protrude = (cos(alphaRad) + sin(alphaRad) - 1f).coerceAtLeast(0f)
-                  val depthScale = 1f + 0.03f * protrude
+                  val geom = computeCubeRollGeometry(progress = p, heightPx = h)
                   if (rollDirection >= 0) {
                     transformOrigin = TransformOrigin(0.5f, 1f)
-                    translationY = seamY - h
+                    translationY = geom.seamY - h
                     rotationX = (1f - p) * 90f
                   } else {
                     transformOrigin = TransformOrigin(0.5f, 0f)
-                    translationY = seamY
+                    translationY = geom.seamY
                     rotationX = -p * 90f
                   }
-                  scaleX = depthScale
-                  scaleY = depthScale
+                  scaleX = 1f
+                  scaleY = geom.fitScale
                   cameraDistance = 20f * density
                   alpha = 1f
                 } else {

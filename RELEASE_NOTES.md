@@ -1,6 +1,7 @@
 # PlasmaGuard Weather Release Notes
 
 ## Latest Updates
+- Fixed the bottom forecast bar's 3D cube roll momentarily protruding up over the bottom line of the hero cluster by scaling the rolling cube to stay inside its own vertical slot and layering the hero and 7-day panels above it.
 - Set the app to launch directly into landscape (`sensorLandscape`) with smooth rotation handling (no activity restart on orientation changes) and removed the boxed phone TV Preview / Remote Controls screen so every device launches straight into the fullscreen screensaver.
 - Added a new **Brush Stroke** vertical-only motion mode after Clockwise and DVD Bounce: starts at the top-left corner, sweeps straight down and up across the full height (eliminating horizontal drift shimmer while moving), steps a few pixels sideways at each edge, and reverses cleanly across the screen borders in a continuous loop.
 - Fixed text wobbling and slow-drift jitter by caching the drifting screensaver canvas in a single offscreen GPU layer (merged with scaling to eliminate double resampling and reduce horizontal subpixel shimmer), and stopped D-Pad Right on the rightmost controls in the right Settings column from jumping up to the Close button or earlier rows.

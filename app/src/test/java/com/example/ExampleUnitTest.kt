@@ -144,6 +144,21 @@ class ExampleUnitTest {
   }
 
   @Test
+  fun `bottom cube roll stays strictly inside vertical bounds across entire rotation`() {
+    val h = 200f
+    for (step in 0..20) {
+      val p = step / 20f
+      val alphaRad = p * (Math.PI.toFloat() / 2f)
+      val geom = com.example.ui.components.computeCubeRollGeometry(progress = p, heightPx = h)
+      val incomingTop = geom.seamY - h * geom.fitScale * kotlin.math.sin(alphaRad)
+      val outgoingBottom = geom.seamY + h * geom.fitScale * kotlin.math.cos(alphaRad)
+
+      assertEquals(0f, incomingTop, 0.01f)
+      assertEquals(h, outgoingBottom, 0.01f)
+    }
+  }
+
+  @Test
   fun `rotating cube cycles four forecast modes and maps labels`() {
     assertEquals(
       listOf(
