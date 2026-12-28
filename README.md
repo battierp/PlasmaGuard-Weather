@@ -118,31 +118,50 @@ On newer Google TV devices where third-party screensavers are hidden from the sy
   ```
 
 - **Set the idle timer before the screensaver starts** *(in milliseconds)*:
+
+  **2 minutes (`120000` ms):**
   ```bash
-  # 2 minutes (120000 ms)
   adb shell settings put system screen_off_timeout 120000
+  ```
 
-  # 5 minutes (300000 ms)
+  **5 minutes (`300000` ms):**
+  ```bash
   adb shell settings put system screen_off_timeout 300000
+  ```
 
-  # 10 minutes (600000 ms)
+  **10 minutes (`600000` ms):**
+  ```bash
   adb shell settings put system screen_off_timeout 600000
+  ```
 
-  # 15 minutes (900000 ms)
+  **15 minutes (`900000` ms):**
+  ```bash
   adb shell settings put system screen_off_timeout 900000
+  ```
 
-  # 30 minutes (1800000 ms)
+  **30 minutes (`1800000` ms):**
+  ```bash
   adb shell settings put system screen_off_timeout 1800000
+  ```
 
-  # 45 minutes (2700000 ms)
+  **45 minutes (`2700000` ms):**
+  ```bash
   adb shell settings put system screen_off_timeout 2700000
+  ```
 
-  # 60 minutes (3600000 ms)
+  **60 minutes (`3600000` ms):**
+  ```bash
   adb shell settings put system screen_off_timeout 3600000
   ```
 
 - **Check current values:**
+
+  **Active screensaver:**
   ```bash
   adb shell settings get secure screensaver_components
+  ```
+
+  **Current idle timer (ms):**
+  ```bash
   adb shell settings get system screen_off_timeout
   ```
