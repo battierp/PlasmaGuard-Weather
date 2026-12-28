@@ -27,9 +27,8 @@
   - Optional pinned top marquee banner displaying active NOAA / National Weather Service alerts (US locations), paired with global weather and air-quality data from Open-Meteo.
 - **Multi-City Support**
   - Save up to 5 cities or zip codes and switch instantly with your TV remote or auto-rotate every 2 minutes.
-- **Android TV Screensaver (Daydream) & Phone Support**
-  - Runs both as a full-screen TV/touch app and as Android TV's native system **Screensaver** on devices that aren't locked to only daydream.
-  - On portrait phones, includes an optional **TV 16:9 View** preview stage alongside full portrait fill.
+- **Android TV Screensaver (Daydream)**
+  - Runs as Android TV's native system **Screensaver** on devices that aren't locked to only daydream such as the mibox line (workaround for locked devices like chromecast w/gtv further down in install section).
 - **In-App Updates**
   - Built-in updater checks GitHub Releases for newer `PlasmaGuardWeather-v*.apk` builds, downloads them inside the app, and launches Android's system Package Installer.
 
@@ -45,10 +44,9 @@
 | **Center / OK / Enter / Menu** | Open **Settings** |
 | **Back** | Close Settings and return to the screensaver |
 
-- D-pad only works when screensaver manually launched as app, not from idle screensaver. Pressing D-pad when it's in screensaver from idle just kicks you out of the screensaver.
+- D-pad only works when screensaver is manually launched as an app, not from idle screensaver. Pressing D-pad when it's in screensaver form after auto-starting from idle just kicks you out of the screensaver.
 
-### Touch Screens
-- **Tap anywhere** on the screensaver to open **Settings** (the top-right gear icon also appears briefly after input and auto-hides after 15 seconds of inactivity).
+- The top-right gear icon appears briefly after input and auto-hides after 15 seconds of inactivity.
 
 ---
 
@@ -75,7 +73,7 @@ Open **Settings** to customize every part of the display:
 ### Motion & Burn-In Shield
 - **Motion Mode:**
   - **Clockwise:** Glides steadily along the edges of the screen.
-  - **DVD Bounce:** Drifts diagonally and rebounds off each edge like a classic DVD screensaver.
+  - **DVD Bounce:** Drifts diagonally and rebounds off each edge like a classic DVD logo bouncing screensaver.
 - **Drift Speed:** Choose from **Slowest**, **Slow**, **Medium**, **Fast**, or **Fastest**.
 
 ### Appearance
