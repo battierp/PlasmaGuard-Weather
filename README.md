@@ -42,19 +42,19 @@
 | :--- | :--- |
 | **Left / Right** | Swap between your saved cities |
 | **Up / Down** | Step backward / forward through the Bottom Bar 3D cube panels |
-| **Center / OK / Enter / Menu** | Open **PlasmaGuard Weather Controls** (Settings) |
+| **Center / OK / Enter / Menu** | Open **Settings** |
 | **Back** | Close Settings and return to the screensaver |
 
--D-pad only works when screensaver manually launched as app, not from idle screensaver. Pressing D-pad when it's in screensaver from idle just kicks you out of the screensaver.
+- D-pad only works when screensaver manually launched as app, not from idle screensaver. Pressing D-pad when it's in screensaver from idle just kicks you out of the screensaver.
 
 ### Touch Screens
-- **Tap anywhere** on the screensaver to open **PlasmaGuard Weather Controls** (the top-right gear icon also appears briefly after input and auto-hides after 15 seconds of inactivity).
+- **Tap anywhere** on the screensaver to open **Settings** (the top-right gear icon also appears briefly after input and auto-hides after 15 seconds of inactivity).
 
 ---
 
 ## Settings Reference
 
-Open **PlasmaGuard Weather Controls** to customize every part of the display:
+Open **Settings** to customize every part of the display:
 
 ### Locations (`1/5` – `5/5`)
 - **Search City or Zip:** Look up cities or postal codes and save up to 5 locations.
@@ -70,7 +70,7 @@ Open **PlasmaGuard Weather Controls** to customize every part of the display:
 - **7-Day Forecast:** Show or hide the 7-day forecast panel (**ON** / **OFF**).
 - **Severe Alerts:** Show or hide the top severe weather marquee banner (**ON** / **OFF**).
 - **Severe Alerts Ticker Speed:** Choose **Slow**, **Normal**, or **Fast** for the scrolling severe weather banner.
-- **Bottom Bar (`0/4` – `4/4 enabled`):** Independently toggle **24h Temp**, **12h Precipitation**, **12h Wind**, and **12h Air Quality**. Turning all four **OFF** hides the bottom bar completely.
+- **Bottom Bar (`0/4` – `4/4 enabled`):** Independently toggle **24h Temp**, **Precipitation**, **Wind**, and **Air Quality**. Turning all four **OFF** hides the bottom bar completely.
 
 ### Motion & Burn-In Shield
 - **Motion Mode:**
@@ -78,15 +78,17 @@ Open **PlasmaGuard Weather Controls** to customize every part of the display:
   - **DVD Bounce:** Drifts diagonally and rebounds off each edge like a classic DVD screensaver.
 - **Drift Speed:** Choose from **Slowest**, **Slow**, **Medium**, **Fast**, or **Fastest**.
 
-### Text Color
+### Appearance
 Pick a **Display Text Color** theme for all screen typography and accents:
 - **White (Default)**
 - **Rainbow Timer (Smooth Blend)** — Smoothly cycles across spectrum hues over time.
 - **Rainbow Bounce (Contrast Hit)** — Shifts to a contrasting hue whenever the layout bounces or steps edges.
 - **Solid Accents:** **Electric Cyan**, **Mint**, **Solar Gold**, **Coral**, **Violet**, **Cobalt**.
 
-### Quick Actions & App Updates
+### Weather Data
 - **Refresh Weather:** Immediately fetch updated conditions, forecasts, and advisories (or reload if data looks missing). Otherwise, PlasmaGuard Weather automatically refreshes all saved cities together every 20 minutes (and updates the 7-day forecast hourly), skipping hidden panels to save bandwidth.
+
+### App Updates
 - **Check for Updates:** Check GitHub Releases for a newer APK. First-time in-app installs prompt you once via **Allow Updates** to grant Android's *Install Unknown Apps* permission, then open Android's Package Installer.
 
 ---
