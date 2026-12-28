@@ -165,3 +165,27 @@ On newer Google TV devices where third-party screensavers are hidden from the sy
   ```bash
   adb shell settings get system screen_off_timeout
   ```
+
+---
+
+## Troubleshooting: Screensaver Not Starting with Projectivy Launcher
+
+If you use **Projectivy Launcher** and the screensaver never triggers automatically—even with *Prevent system screensaver* turned off—Projectivy's **Accessibility Service** may be resetting Android's idle timer in the background every few seconds.
+
+**The Fix:**
+1. Open Android **Settings** → **System** → **Accessibility** and turn **Projectivy Launcher** **OFF**. *(You can use Projectivy's own "Change default launcher" setting instead.)*
+2. *(Optional)* If you still want Projectivy to override the stock Google TV home screen without its Accessibility Service, you can disable the stock launcher via ADB:
+
+   > **Warning:** Only run this **after** Projectivy Launcher is installed and working as a home screen. Disabling the stock Google TV launcher without a replacement installed can leave your TV booting to a **black screen** (requiring ADB to re-enable it or a factory reset).
+
+   ```bash
+   adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+   ```
+
+   *(To re-enable the stock launcher later:)*
+
+   ```bash
+   adb shell pm enable com.google.android.apps.tv.launcherx
+   ```
+
+3. Set your device's automatic sleep timer to **Never** in Android **Settings** so the TV doesn't power off while the screensaver is running.
