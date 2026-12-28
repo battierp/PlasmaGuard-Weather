@@ -105,7 +105,7 @@ Pick a **Display Text Color** theme for all screen typography and accents:
 4. Adjust **When to start** to your preferred idle timeout.
 
 ### Google TV / Chromecast (Android 12+) ADB Commands
-On newer Google TV devices where third-party screensavers are hidden from the system picker, connect with ADB and run these single-line commands:
+On newer Google TV devices where third-party screensavers are hidden from the system picker, connect with ADB and run these single-line commands *(if you are already inside adb shell, you need to delete adb shell from the beginning of the code you are pasting)*:
 
 - **Set PlasmaGuard Weather as the default screensaver:**
   ```bash
