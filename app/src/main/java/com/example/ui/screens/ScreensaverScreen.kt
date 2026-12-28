@@ -68,6 +68,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -556,8 +557,9 @@ private fun LoadingWeatherStage(plasma: PlasmaShieldState) {
       modifier =
         Modifier.fillMaxWidth()
           .graphicsLayer {
-            translationX = (plasma.primaryOffsetXDpFloat * density).roundToInt().toFloat()
-            translationY = (plasma.primaryOffsetYDpFloat * density).roundToInt().toFloat()
+            compositingStrategy = CompositingStrategy.Offscreen
+            translationX = plasma.primaryOffsetXDpFloat * density
+            translationY = plasma.primaryOffsetYDpFloat * density
           },
     ) {
       // Matches the cold-boot launch graphic (Sun, Cloud, 3 Raindrops) so cold boot transitions seamlessly
@@ -661,8 +663,9 @@ private fun ErrorWeatherStage(
       verticalArrangement = Arrangement.spacedBy(14.dp),
       modifier =
         Modifier.graphicsLayer {
-          translationX = (plasma.primaryOffsetXDpFloat * density).roundToInt().toFloat()
-          translationY = (plasma.primaryOffsetYDpFloat * density).roundToInt().toFloat()
+          compositingStrategy = CompositingStrategy.Offscreen
+          translationX = plasma.primaryOffsetXDpFloat * density
+          translationY = plasma.primaryOffsetYDpFloat * density
         },
     ) {
       Text(
@@ -1222,8 +1225,9 @@ internal fun ScreensaverWeatherCanvas(
         scale = contentScale,
         modifier =
           Modifier.graphicsLayer {
-            translationX = (plasma.primaryOffsetXDpFloat * this.density).roundToInt().toFloat()
-            translationY = (plasma.primaryOffsetYDpFloat * this.density).roundToInt().toFloat()
+            compositingStrategy = CompositingStrategy.Offscreen
+            translationX = plasma.primaryOffsetXDpFloat * this.density
+            translationY = plasma.primaryOffsetYDpFloat * this.density
           }.onSizeChanged { renderedSizePx = it },
       ) {
       if (isHeroOnly) {
