@@ -611,4 +611,24 @@ class ExampleUnitTest {
     val decoded = adapter.fromJson(adapter.toJson(pruned))
     assertEquals(pruned, decoded)
   }
+
+  @Test
+  fun `system screensaver launcher builds exact fallback chain and google tv adb command`() {
+    assertEquals(
+      "adb shell settings put secure screensaver_components com.aistudio.plasmasky.tvxmpq/com.example.dream.WeatherDreamService",
+      com.example.dream.ADB_SCREENSAVER_COMMAND,
+    )
+    assertEquals(
+      "adb shell settings put secure screensaver_components com.google.android.apps.tv.dreamx/.service.Backdrop",
+      com.example.dream.ADB_AMBIENT_MODE_COMMAND,
+    )
+    assertEquals(
+      "com.android.tv.settings.device.display.daydream.DaydreamActivity",
+      com.example.dream.ANDROID_TV_DAYDREAM_ACTIVITY,
+    )
+    assertEquals(
+      "com.android.tv.settings",
+      com.example.dream.ANDROID_TV_SETTINGS_PACKAGE,
+    )
+  }
 }

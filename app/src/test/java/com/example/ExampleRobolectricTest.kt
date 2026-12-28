@@ -1419,4 +1419,203 @@ class ExampleRobolectricTest {
       isFocusedTag("refresh_weather_button"),
     )
   }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `settings exposes system screensaver button, adb command, and ordered fallback intents`() {
+    val intents = com.example.dream.buildScreensaverSettingsIntents()
+    assertEquals(3, intents.size)
+    assertEquals(android.provider.Settings.ACTION_DREAM_SETTINGS, intents[0].action)
+    assertEquals(android.content.Intent.ACTION_MAIN, intents[1].action)
+    assertEquals("com.android.tv.settings", intents[1].component?.packageName)
+    assertEquals(
+      "com.android.tv.settings.device.display.daydream.DaydreamActivity",
+      intents[1].component?.className,
+    )
+    assertEquals(android.provider.Settings.ACTION_SETTINGS, intents[2].action)
+    intents.forEach { intent ->
+      assertTrue(
+        "Expected FLAG_ACTIVITY_NEW_TASK on $intent",
+        (intent.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK) != 0,
+      )
+    }
+
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(960.dp, 540.dp)) {
+          com.example.ui.screens.SettingsOverlay(
+            settings = UserSettings(),
+            citySearchState = com.example.ui.CitySearchUiState(),
+            activeAlerts = emptyList(),
+            accentColor = AuroraCyan,
+            onDismiss = {},
+            onQueryChange = {},
+            onSearchSubmit = {},
+            onSelectCity = {},
+            onSelectSavedLocation = {},
+            onRemoveSavedLocation = {},
+            onToggleAutoRotateLocations = {},
+            onSelectUnit = {},
+            onSelectWindUnit = {},
+            onToggle24Hour = {},
+            onToggle7DayForecast = {},
+            onToggleBottomBarTemp24h = {},
+            onToggleBottomBarWind = {},
+            onToggleBottomBarAirQuality = {},
+            onToggleBottomBarPrecipitation = {},
+            onToggleSevereAlerts = {},
+            onSelectDriftIntensity = {},
+            onSelectDriftMotionMode = {},
+            onSelectTextColor = {},
+            onRefreshWeather = {},
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    val buttonNode =
+      composeTestRule.onNode(
+        androidx.compose.ui.test.hasTestTag("open_system_screensaver_settings_button")
+      )
+    buttonNode.performScrollTo()
+    buttonNode.assertExists()
+
+    val adbNode =
+      composeTestRule.onNode(
+        androidx.compose.ui.test.hasTestTag("adb_screensaver_command_text")
+      )
+    adbNode.performScrollTo()
+    adbNode.assertExists()
+    assertTrue(
+      adbNode.fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+        .joinToString("")
+        .contains("com.aistudio.plasmasky.tvxmpq/com.example.dream.WeatherDreamService")
+    )
+  }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `system screensaver card moves from top-left when unset to bottom-left when active`() {
+    assertTrue(
+      com.example.dream.isScreensaverComponentActive(
+        screensaverComponents =
+          "com.aistudio.plasmasky.tvxmpq/com.example.dream.WeatherDreamService",
+        targetPackageName = "com.aistudio.plasmasky.tvxmpq",
+        targetServiceClassName = "com.example.dream.WeatherDreamService",
+        screensaverEnabled = true,
+      )
+    )
+    assertTrue(
+      com.example.dream.isScreensaverComponentActive(
+        screensaverComponents =
+          "com.google.android.backdrop/.Backdrop,com.aistudio.plasmasky.tvxmpq/com.example.dream.WeatherDreamService",
+        targetPackageName = "com.aistudio.plasmasky.tvxmpq",
+        targetServiceClassName = "com.example.dream.WeatherDreamService",
+        screensaverEnabled = true,
+      )
+    )
+    assertFalse(
+      com.example.dream.isScreensaverComponentActive(
+        screensaverComponents = "com.google.android.backdrop/.Backdrop",
+        targetPackageName = "com.aistudio.plasmasky.tvxmpq",
+        targetServiceClassName = "com.example.dream.WeatherDreamService",
+        screensaverEnabled = true,
+      )
+    )
+    assertFalse(
+      com.example.dream.isScreensaverComponentActive(
+        screensaverComponents =
+          "com.aistudio.plasmasky.tvxmpq/com.example.dream.WeatherDreamService",
+        targetPackageName = "com.aistudio.plasmasky.tvxmpq",
+        targetServiceClassName = "com.example.dream.WeatherDreamService",
+        screensaverEnabled = false,
+      )
+    )
+
+    val isSetState = androidx.compose.runtime.mutableStateOf(false)
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(960.dp, 540.dp)) {
+          com.example.ui.screens.SettingsOverlay(
+            settings = UserSettings(),
+            citySearchState = com.example.ui.CitySearchUiState(),
+            activeAlerts = emptyList(),
+            accentColor = AuroraCyan,
+            onDismiss = {},
+            onQueryChange = {},
+            onSearchSubmit = {},
+            onSelectCity = {},
+            onSelectSavedLocation = {},
+            onRemoveSavedLocation = {},
+            onToggleAutoRotateLocations = {},
+            onSelectUnit = {},
+            onSelectWindUnit = {},
+            onToggle24Hour = {},
+            onToggle7DayForecast = {},
+            onToggleBottomBarTemp24h = {},
+            onToggleBottomBarWind = {},
+            onToggleBottomBarAirQuality = {},
+            onToggleBottomBarPrecipitation = {},
+            onToggleSevereAlerts = {},
+            onSelectDriftIntensity = {},
+            onSelectDriftMotionMode = {},
+            onSelectTextColor = {},
+            onRefreshWeather = {},
+            isSystemScreensaverActiveOverride = isSetState.value,
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    val searchUnsetNode =
+      composeTestRule.onNode(androidx.compose.ui.test.hasTestTag("city_search_input"))
+    searchUnsetNode.performScrollTo()
+    composeTestRule.waitForIdle()
+    val cardUnsetBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("system_screensaver_card"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val searchUnsetBounds = searchUnsetNode.fetchSemanticsNode().boundsInRoot
+    assertTrue(
+      "Expected system_screensaver_card (${cardUnsetBounds.bottom}) above city_search_input (${searchUnsetBounds.top}) when not set",
+      cardUnsetBounds.bottom <= searchUnsetBounds.top + 1f,
+    )
+    assertTrue(
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("adb_screensaver_command_text"))
+        .fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+        .joinToString("")
+        .contains("com.aistudio.plasmasky.tvxmpq/com.example.dream.WeatherDreamService")
+    )
+
+    composeTestRule.runOnIdle { isSetState.value = true }
+    composeTestRule.waitForIdle()
+    val cardSetNode =
+      composeTestRule.onNode(androidx.compose.ui.test.hasTestTag("system_screensaver_card"))
+    cardSetNode.performScrollTo()
+    composeTestRule.waitForIdle()
+    val aqiSetBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("toggle_bottom_bar_air_quality_chip"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val cardSetBounds = cardSetNode.fetchSemanticsNode().boundsInRoot
+    assertTrue(
+      "Expected system_screensaver_card (${cardSetBounds.top}) below bottom bar toggles (${aqiSetBounds.bottom}) when active",
+      cardSetBounds.top >= aqiSetBounds.bottom - 1f,
+    )
+    assertTrue(
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("adb_screensaver_command_text"))
+        .fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+        .joinToString("")
+        .contains("com.google.android.apps.tv.dreamx/.service.Backdrop")
+    )
+  }
 }
