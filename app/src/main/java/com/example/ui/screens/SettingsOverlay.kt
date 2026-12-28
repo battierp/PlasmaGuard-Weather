@@ -1123,16 +1123,16 @@ private fun MotionAndShieldSectionCard(
 
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       DriftMotionMode.entries.forEach { motionMode ->
         TvSelectableChip(
           label = motionMode.label,
           selected = settings.driftMotionMode == motionMode,
           accentColor = accentColor,
-          leadingIcon = if (settings.driftMotionMode == motionMode) Icons.Rounded.Check else null,
           modifier = Modifier.weight(1f),
           centerContent = true,
+          compactPadding = true,
           testTag = "motion_mode_${motionMode.name.lowercase()}_chip",
           onClick = { onSelectDriftMotionMode(motionMode) },
         )
@@ -1141,7 +1141,7 @@ private fun MotionAndShieldSectionCard(
 
     Text(
       text =
-        "Clockwise glides steadily around the screen perimeter; DVD Bounce drifts diagonally and rebounds off each edge.",
+        "Clockwise glides around the perimeter; DVD Bounce rebounds diagonally; Brush Stroke sweeps straight down and up, stepping sideways at each edge and reversing at the borders.",
       style = MaterialTheme.typography.labelSmall,
       color = SettingsHelperColor,
     )

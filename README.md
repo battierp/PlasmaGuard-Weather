@@ -8,7 +8,7 @@
 
 - **OLED & Plasma Burn-In Shield**
   - Pure true-black background with zero static boxes or harsh borders.
-  - Continuous screen-wide pixel drift in either **Clockwise** perimeter glide or **DVD Logo Bounce** diagonal rebound mode, across 5 adjustable speeds.
+  - Continuous screen-wide pixel drift in **Clockwise** perimeter glide, **DVD Logo Bounce** diagonal rebound, or **Brush Stroke** vertical sweep mode, across 5 adjustable speeds.
   - Automatically expands available screen travel when side or bottom panels are turned off.
 - **Main Weather Cluster**
   - Displays the active city, live clock & date, weather icon, current condition, actual temperature, and feels-like temperature.
@@ -74,6 +74,7 @@ Open **Settings** to customize every part of the display:
 - **Motion Mode:**
   - **Clockwise:** Glides steadily along the edges of the screen.
   - **DVD Bounce:** Drifts diagonally and rebounds off each edge like a classic DVD logo bouncing screensaver.
+  - **Brush Stroke:** Starts at the top-left corner and sweeps straight down and up across the full height (like painting a fence), stepping a few pixels sideways at each edge and reversing back when it reaches either side border.
 - **Drift Speed:** Choose from **Slowest**, **Slow**, **Medium**, **Fast**, or **Fastest**.
 
 ### Appearance

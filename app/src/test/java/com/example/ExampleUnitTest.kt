@@ -55,7 +55,10 @@ class ExampleUnitTest {
     )
     assertEquals(TextColorOption.WHITE, UserSettings().textColorOption)
     assertEquals(DriftMotionMode.CLOCKWISE, UserSettings().driftMotionMode)
-    assertEquals(listOf("Clockwise", "DVD Bounce"), DriftMotionMode.entries.map { it.label })
+    assertEquals(
+      listOf("Clockwise", "DVD Bounce", "Brush Stroke"),
+      DriftMotionMode.entries.map { it.label },
+    )
   }
 
   @Test
@@ -162,10 +165,80 @@ class ExampleUnitTest {
     val fullScale = 1.00f
     val dvdScale = com.example.ui.components.motionModeContentScale(DriftMotionMode.DVD_BOUNCE)
     val clockwiseScale = com.example.ui.components.motionModeContentScale(DriftMotionMode.CLOCKWISE)
+    val brushScale = com.example.ui.components.motionModeContentScale(DriftMotionMode.BRUSH_STROKE)
 
     assertEquals(0.80f, dvdScale, 0.0001f)
     assertEquals((fullScale + dvdScale) / 2f, clockwiseScale, 0.0001f)
     assertEquals(0.90f, clockwiseScale, 0.0001f)
+    assertEquals(0.90f, brushScale, 0.0001f)
+  }
+
+  @Test
+  fun `brush stroke sweeps vertically, steps right, reverses at right border, and loops back`() {
+    val maxX = 10.0
+    val maxY = 20.0
+    val step = 4.0
+    val speed = 10.0
+
+    // Starting at top-left going down: deltaSec=0 must not falsely trigger a border hit
+    var s =
+      com.example.ui.components.BrushStrokeState(
+        x = -maxX,
+        y = -maxY,
+        xDir = 1.0,
+        yDir = 1.0,
+      )
+    s = com.example.ui.components.advanceBrushStrokeState(s, maxX, maxY, speed, deltaSec = 0.0, stepDp = step)
+    assertFalse(s.hitBorder)
+    assertEquals(-10.0, s.x, 0.0001)
+    assertEquals(-20.0, s.y, 0.0001)
+
+    // Mid-stroke moves straight down with X completely unchanged
+    s = com.example.ui.components.advanceBrushStrokeState(s, maxX, maxY, speed, deltaSec = 2.0, stepDp = step)
+    assertFalse(s.hitBorder)
+    assertEquals(-10.0, s.x, 0.0001)
+    assertEquals(0.0, s.y, 0.0001)
+
+    // Finish stroke 1 at bottom -> step right to -6, flip to going up
+    s = com.example.ui.components.advanceBrushStrokeState(s, maxX, maxY, speed, deltaSec = 2.0, stepDp = step)
+    assertTrue(s.hitBorder)
+    assertEquals(-6.0, s.x, 0.0001)
+    assertEquals(20.0, s.y, 0.0001)
+    assertEquals(-1.0, s.yDir, 0.0001)
+    assertEquals(1.0, s.xDir, 0.0001)
+
+    // Finish strokes 2..5 (-6 -> -2 -> 2 -> 6 -> 10 with reversal)
+    val expectedColumns = listOf(-2.0, 2.0, 6.0, 10.0)
+    expectedColumns.forEachIndexed { idx, expectedX ->
+      s = com.example.ui.components.advanceBrushStrokeState(s, maxX, maxY, speed, deltaSec = 4.0, stepDp = step)
+      assertTrue(s.hitBorder)
+      assertEquals(expectedX, s.x, 0.0001)
+      if (idx == expectedColumns.lastIndex) {
+        assertEquals(-1.0, s.xDir, 0.0001)
+      }
+    }
+
+    // Stroke 6 runs on the right border (+10), then steps back left to +6
+    s = com.example.ui.components.advanceBrushStrokeState(s, maxX, maxY, speed, deltaSec = 4.0, stepDp = step)
+    assertTrue(s.hitBorder)
+    assertEquals(6.0, s.x, 0.0001)
+    assertEquals(-1.0, s.xDir, 0.0001)
+
+    // Finish strokes back to left border (-10) and confirm reversal back to right (+1.0)
+    val expectedReturn = listOf(2.0, -2.0, -6.0, -10.0)
+    expectedReturn.forEachIndexed { idx, expectedX ->
+      s = com.example.ui.components.advanceBrushStrokeState(s, maxX, maxY, speed, deltaSec = 4.0, stepDp = step)
+      assertTrue(s.hitBorder)
+      assertEquals(expectedX, s.x, 0.0001)
+      if (idx == expectedReturn.lastIndex) {
+        assertEquals(1.0, s.xDir, 0.0001)
+      }
+    }
+
+    // Next turnaround steps right again from -10 to -6
+    s = com.example.ui.components.advanceBrushStrokeState(s, maxX, maxY, speed, deltaSec = 4.0, stepDp = step)
+    assertEquals(-6.0, s.x, 0.0001)
+    assertEquals(1.0, s.xDir, 0.0001)
   }
 
   @Test

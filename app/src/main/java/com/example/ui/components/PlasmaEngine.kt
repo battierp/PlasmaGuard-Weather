@@ -142,10 +142,90 @@ internal class FrameDeltaSmoother {
   }
 }
 
+internal const val BRUSH_STROKE_STEP_DP = 4.0
+
+internal data class BrushStrokeState(
+  val x: Double,
+  val y: Double,
+  val xDir: Double,
+  val yDir: Double,
+  val hitBorder: Boolean = false,
+  val strokeCount: Int = 0,
+)
+
+internal fun advanceBrushStrokeState(
+  state: BrushStrokeState,
+  maxX: Double,
+  maxY: Double,
+  verticalSpeedDpPerSec: Double,
+  deltaSec: Double,
+  stepDp: Double = BRUSH_STROKE_STEP_DP,
+): BrushStrokeState {
+  val safeMaxX = maxX.coerceAtLeast(0.0)
+  val safeMaxY = maxY.coerceAtLeast(0.0)
+  val effectiveStep = stepDp.coerceAtLeast(0.0).coerceAtMost(safeMaxX)
+
+  var x = state.x.coerceIn(-safeMaxX, safeMaxX)
+  val y = state.y.coerceIn(-safeMaxY, safeMaxY)
+  var xDir = if (state.xDir >= 0.0) 1.0 else -1.0
+  var yDir = if (state.yDir >= 0.0) 1.0 else -1.0
+  var hitBorder = false
+  var strokeCount = state.strokeCount
+
+  if (safeMaxY <= 0.0) {
+    return BrushStrokeState(
+      x = x,
+      y = 0.0,
+      xDir = xDir,
+      yDir = yDir,
+      hitBorder = false,
+      strokeCount = strokeCount,
+    )
+  }
+
+  var nextY = y + yDir * verticalSpeedDpPerSec * deltaSec
+  if (yDir > 0.0 && nextY >= safeMaxY) {
+    val overshoot = (nextY - safeMaxY).coerceAtMost(2.0 * safeMaxY)
+    nextY = safeMaxY - overshoot
+    yDir = -1.0
+    hitBorder = true
+    strokeCount++
+  } else if (yDir < 0.0 && nextY <= -safeMaxY) {
+    val overshoot = (-safeMaxY - nextY).coerceAtMost(2.0 * safeMaxY)
+    nextY = -safeMaxY + overshoot
+    yDir = 1.0
+    hitBorder = true
+    strokeCount++
+  }
+
+  if (hitBorder && safeMaxX > 0.0) {
+    val nextX = x + xDir * effectiveStep
+    if (nextX >= safeMaxX) {
+      x = safeMaxX
+      xDir = -1.0
+    } else if (nextX <= -safeMaxX) {
+      x = -safeMaxX
+      xDir = 1.0
+    } else {
+      x = nextX
+    }
+  }
+
+  return BrushStrokeState(
+    x = x.coerceIn(-safeMaxX, safeMaxX),
+    y = nextY.coerceIn(-safeMaxY, safeMaxY),
+    xDir = xDir,
+    yDir = yDir,
+    hitBorder = hitBorder,
+    strokeCount = strokeCount,
+  )
+}
+
 internal fun motionModeContentScale(mode: DriftMotionMode): Float =
   when (mode) {
     DriftMotionMode.CLOCKWISE -> 0.90f
     DriftMotionMode.DVD_BOUNCE -> 0.80f
+    DriftMotionMode.BRUSH_STROKE -> 0.90f
   }
 
 internal fun computeClockwisePerimeterOffset(
@@ -237,6 +317,10 @@ fun rememberPlasmaShieldState(
     var vxSign = 1.0
     var vySign = 1.0
     var lastEdgeIdx = 0
+    var lastMotionMode = currentMotionMode
+    var brushState: BrushStrokeState? = null
+    var lastMaxX = 0.0
+    var lastMaxY = 0.0
 
     while (true) {
       withFrameNanos { frameTimeNanos ->
@@ -254,7 +338,14 @@ fun rememberPlasmaShieldState(
         val maxX = currentMaxXDp.toDouble().coerceAtLeast(1.0)
         val maxY = currentMaxYDp.toDouble().coerceAtLeast(1.0)
 
-        // Wide travel (90% Clockwise, 80% DVD Bounce, or Hero-only TV edge travel) uses smooth visible screen traversal
+        if (currentMotionMode != lastMotionMode) {
+          if (currentMotionMode == DriftMotionMode.BRUSH_STROKE) {
+            brushState = null
+          }
+          lastMotionMode = currentMotionMode
+        }
+
+        // Wide travel (90% Clockwise / Brush Stroke, 80% DVD Bounce, or Hero-only TV edge travel) uses smooth visible screen traversal
         // at 4, 8, 12, 16, and 20 dp/sec (1x..5x); tight anti-burn-in drift scales cleanly by 1x..5x.
         val isWideTravel = maxX > 30.0 || maxY > 24.0
         val speedX =
@@ -264,57 +355,110 @@ fun rememberPlasmaShieldState(
           if (isWideTravel) 2.4 * currentSpeedMultiplier
           else (maxY * 4.0 / 53.0) * currentSpeedMultiplier
 
-        if (currentMotionMode == DriftMotionMode.DVD_BOUNCE) {
-          var nextX = bounceX + vxSign * speedX * deltaSec
-          var nextY = bounceY + vySign * speedY * deltaSec
-          var hitBorder = false
+        when (currentMotionMode) {
+          DriftMotionMode.DVD_BOUNCE -> {
+            var nextX = bounceX + vxSign * speedX * deltaSec
+            var nextY = bounceY + vySign * speedY * deltaSec
+            var hitBorder = false
 
-          if (nextX >= maxX) {
-            nextX = maxX - (nextX - maxX).coerceAtMost(maxX)
-            vxSign = -1.0
-            hitBorder = true
-          } else if (nextX <= -maxX) {
-            nextX = -maxX + (-maxX - nextX).coerceAtMost(maxX)
-            vxSign = 1.0
-            hitBorder = true
+            if (nextX >= maxX) {
+              nextX = maxX - (nextX - maxX).coerceAtMost(maxX)
+              vxSign = -1.0
+              hitBorder = true
+            } else if (nextX <= -maxX) {
+              nextX = -maxX + (-maxX - nextX).coerceAtMost(maxX)
+              vxSign = 1.0
+              hitBorder = true
+            }
+
+            if (nextY >= maxY) {
+              nextY = maxY - (nextY - maxY).coerceAtMost(maxY)
+              vySign = -1.0
+              hitBorder = true
+            } else if (nextY <= -maxY) {
+              nextY = -maxY + (-maxY - nextY).coerceAtMost(maxY)
+              vySign = 1.0
+              hitBorder = true
+            }
+
+            bounceX = nextX.coerceIn(-maxX, maxX)
+            bounceY = nextY.coerceIn(-maxY, maxY)
+            if (hitBorder) {
+              bounceColorIndex = (bounceColorIndex + 1) % RainbowBounceSpectrum.size
+            }
+            lastEdgeIdx = computeClockwiseEdgeIndex(perimeterProgress, maxX, maxY)
+            offsetXDpFloatState.floatValue = bounceX.toFloat()
+            offsetYDpFloatState.floatValue = bounceY.toFloat()
           }
 
-          if (nextY >= maxY) {
-            nextY = maxY - (nextY - maxY).coerceAtMost(maxY)
-            vySign = -1.0
-            hitBorder = true
-          } else if (nextY <= -maxY) {
-            nextY = -maxY + (-maxY - nextY).coerceAtMost(maxY)
-            vySign = 1.0
-            hitBorder = true
+          DriftMotionMode.BRUSH_STROKE -> {
+            val verticalSpeedDpPerSec =
+              if (isWideTravel) 4.0 * currentSpeedMultiplier
+              else speedY
+            val existing = brushState
+            val seedState =
+              if (existing == null) {
+                BrushStrokeState(
+                  x = -maxX,
+                  y = -maxY,
+                  xDir = 1.0,
+                  yDir = 1.0,
+                )
+              } else if (
+                existing.strokeCount == 0 &&
+                  existing.xDir > 0.0 &&
+                  existing.yDir > 0.0 &&
+                  (maxX > lastMaxX + 0.5 || maxY > lastMaxY + 0.5)
+              ) {
+                existing.copy(
+                  x = if (maxX > lastMaxX + 0.5) -maxX else existing.x,
+                  y = if (maxY > lastMaxY + 0.5 && existing.y <= -lastMaxY + 1.0) -maxY else existing.y,
+                )
+              } else {
+                existing
+              }
+
+            val nextBrush =
+              advanceBrushStrokeState(
+                state = seedState,
+                maxX = maxX,
+                maxY = maxY,
+                verticalSpeedDpPerSec = verticalSpeedDpPerSec,
+                deltaSec = deltaSec,
+              )
+            brushState = nextBrush
+            bounceX = nextBrush.x
+            bounceY = nextBrush.y
+            if (nextBrush.hitBorder) {
+              bounceColorIndex = (bounceColorIndex + 1) % RainbowBounceSpectrum.size
+            }
+            lastEdgeIdx = computeClockwiseEdgeIndex(perimeterProgress, maxX, maxY)
+            offsetXDpFloatState.floatValue = nextBrush.x.toFloat()
+            offsetYDpFloatState.floatValue = nextBrush.y.toFloat()
           }
 
-          bounceX = nextX.coerceIn(-maxX, maxX)
-          bounceY = nextY.coerceIn(-maxY, maxY)
-          if (hitBorder) {
-            bounceColorIndex = (bounceColorIndex + 1) % RainbowBounceSpectrum.size
+          DriftMotionMode.CLOCKWISE -> {
+            val totalPerimeter = (4.0 * maxX + 4.0 * maxY).coerceAtLeast(1.0)
+            val perimeterSpeedDpPerSec =
+              if (isWideTravel) 4.0 * currentSpeedMultiplier
+              else hypot(speedX, speedY)
+            perimeterProgress =
+              ((perimeterProgress + (perimeterSpeedDpPerSec * deltaSec) / totalPerimeter) % 1.0 + 1.0) % 1.0
+            val (edgeX, edgeY) = computeClockwisePerimeterOffset(perimeterProgress, maxX, maxY)
+            bounceX = edgeX
+            bounceY = edgeY
+            val nextEdgeIdx = computeClockwiseEdgeIndex(perimeterProgress, maxX, maxY)
+            if (nextEdgeIdx != lastEdgeIdx) {
+              lastEdgeIdx = nextEdgeIdx
+              bounceColorIndex = (bounceColorIndex + 1) % RainbowBounceSpectrum.size
+            }
+            offsetXDpFloatState.floatValue = edgeX.toFloat()
+            offsetYDpFloatState.floatValue = edgeY.toFloat()
           }
-          lastEdgeIdx = computeClockwiseEdgeIndex(perimeterProgress, maxX, maxY)
-          offsetXDpFloatState.floatValue = bounceX.toFloat()
-          offsetYDpFloatState.floatValue = bounceY.toFloat()
-        } else {
-          val totalPerimeter = (4.0 * maxX + 4.0 * maxY).coerceAtLeast(1.0)
-          val perimeterSpeedDpPerSec =
-            if (isWideTravel) 4.0 * currentSpeedMultiplier
-            else hypot(speedX, speedY)
-          perimeterProgress =
-            ((perimeterProgress + (perimeterSpeedDpPerSec * deltaSec) / totalPerimeter) % 1.0 + 1.0) % 1.0
-          val (edgeX, edgeY) = computeClockwisePerimeterOffset(perimeterProgress, maxX, maxY)
-          bounceX = edgeX
-          bounceY = edgeY
-          val nextEdgeIdx = computeClockwiseEdgeIndex(perimeterProgress, maxX, maxY)
-          if (nextEdgeIdx != lastEdgeIdx) {
-            lastEdgeIdx = nextEdgeIdx
-            bounceColorIndex = (bounceColorIndex + 1) % RainbowBounceSpectrum.size
-          }
-          offsetXDpFloatState.floatValue = edgeX.toFloat()
-          offsetYDpFloatState.floatValue = edgeY.toFloat()
         }
+
+        lastMaxX = maxX
+        lastMaxY = maxY
 
         if (currentEnablePulse) {
           val tSec = elapsedMs / 1000.0

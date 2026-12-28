@@ -95,7 +95,10 @@ class ExampleRobolectricTest {
     )
     assertEquals(TextColorOption.WHITE, UserSettings().textColorOption)
     assertEquals(DriftMotionMode.CLOCKWISE, UserSettings().driftMotionMode)
-    assertEquals(listOf("Clockwise", "DVD Bounce"), DriftMotionMode.entries.map { it.label })
+    assertEquals(
+      listOf("Clockwise", "DVD Bounce", "Brush Stroke"),
+      DriftMotionMode.entries.map { it.label },
+    )
   }
 
   @Test
@@ -1682,7 +1685,7 @@ class ExampleRobolectricTest {
     val rightEdgeTags =
       mutableListOf(
         "clock_toggle_chip",
-        "motion_mode_dvd_bounce_chip",
+        "motion_mode_brush_stroke_chip",
         "drift_fastest_chip",
         "text_color_dropdown",
         "refresh_weather_button",

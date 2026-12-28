@@ -61,6 +61,7 @@ enum class DriftIntensity(
 enum class DriftMotionMode(val label: String) {
   CLOCKWISE("Clockwise"),
   DVD_BOUNCE("DVD Bounce"),
+  BRUSH_STROKE("Brush Stroke"),
 }
 
 enum class AlertTickerSpeed(

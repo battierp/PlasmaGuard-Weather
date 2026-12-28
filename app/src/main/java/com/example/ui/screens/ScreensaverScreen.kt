@@ -332,12 +332,8 @@ fun ScreensaverRoute(
             viewModel.setTemperatureUnit(next)
           },
           onToggleDriftMotionMode = {
-            val next =
-              if (settings.driftMotionMode == DriftMotionMode.CLOCKWISE) {
-                DriftMotionMode.DVD_BOUNCE
-              } else {
-                DriftMotionMode.CLOCKWISE
-              }
+            val modes = DriftMotionMode.entries
+            val next = modes[(modes.indexOf(settings.driftMotionMode) + 1) % modes.size]
             viewModel.setDriftMotionMode(next)
           },
           onSelectTextColor = viewModel::setTextColorOption,
