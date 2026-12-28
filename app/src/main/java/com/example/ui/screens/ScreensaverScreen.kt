@@ -187,7 +187,6 @@ fun ScreensaverRoute(
       enablePulse = enablePulse,
     )
 
-  var tvFramePreviewOnPhone by rememberSaveable { mutableStateOf(true) }
   var showHintPill by remember { mutableStateOf(!isDreamMode) }
   var showSettingsButton by remember { mutableStateOf(!isDreamMode) }
   var settingsInteractionTick by remember { mutableIntStateOf(0) }
@@ -219,11 +218,8 @@ fun ScreensaverRoute(
         .background(Color.Black)
         .testTag("screensaver_root")
   ) {
-    val isPortraitPhone = !isDreamMode && !isTvUiMode && maxWidth < 600.dp && maxHeight > maxWidth
-    val showTvFrameStage = isPortraitPhone && tvFramePreviewOnPhone
-
-    LaunchedEffect(isDreamMode, showSettings, showSettingsButton, showTvFrameStage) {
-      if (!isDreamMode && !showSettings && !showTvFrameStage) {
+    LaunchedEffect(isDreamMode, showSettings, showSettingsButton) {
+      if (!isDreamMode && !showSettings) {
         if (showSettingsButton) {
           withFrameNanos {}
           runCatching { settingsButtonFocusRequester.requestFocus() }
@@ -234,7 +230,7 @@ fun ScreensaverRoute(
     }
 
     val tapToOpenModifier =
-      if (!isDreamMode && !showSettings && !showTvFrameStage) {
+      if (!isDreamMode && !showSettings) {
         Modifier.clickable(
           interactionSource = remember { MutableInteractionSource() },
           indication = null,
@@ -248,7 +244,7 @@ fun ScreensaverRoute(
       modifier =
         Modifier.fillMaxSize()
           .then(
-            if (!isDreamMode && !showSettings && !showTvFrameStage) {
+            if (!isDreamMode && !showSettings) {
               Modifier.focusRequester(rootFocusRequester)
                 .focusable()
                 .onPreviewKeyEvent { event ->
@@ -306,41 +302,7 @@ fun ScreensaverRoute(
           )
           .then(tapToOpenModifier)
     ) {
-      if (showTvFrameStage) {
-        TvPreviewPhoneStage(
-          weatherState = weatherState,
-          settings = settings,
-          clockDisplay = clockDisplay,
-          plasma = plasma,
-          onUpdateDriftBounds = { maxX, maxY ->
-            val next = maxX to maxY
-            if (dynamicDriftBounds != next) {
-              dynamicDriftBounds = next
-            }
-          },
-          onOpenSettings = { onToggleSettings(true) },
-          onRefresh = viewModel::refreshWeather,
-          onPrevLocation = { viewModel.cycleSavedLocation(step = -1, showSwapToast = false) },
-          onNextLocation = { viewModel.cycleSavedLocation(step = 1, showSwapToast = false) },
-          onToggleUnit = {
-            val next =
-              if (settings.temperatureUnit == TemperatureUnit.FAHRENHEIT) {
-                TemperatureUnit.CELSIUS
-              } else {
-                TemperatureUnit.FAHRENHEIT
-              }
-            viewModel.setTemperatureUnit(next)
-          },
-          onToggleDriftMotionMode = {
-            val modes = DriftMotionMode.entries
-            val next = modes[(modes.indexOf(settings.driftMotionMode) + 1) % modes.size]
-            viewModel.setDriftMotionMode(next)
-          },
-          onSelectTextColor = viewModel::setTextColorOption,
-          onSwitchToPortraitFill = { tvFramePreviewOnPhone = false },
-        )
-      } else {
-        when (val state = weatherState) {
+      when (val state = weatherState) {
           is WeatherUiState.Loading -> {
             LoadingWeatherStage(plasma = plasma)
           }
@@ -429,40 +391,18 @@ fun ScreensaverRoute(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            if (isPortraitPhone) {
-              OutlinedButton(
-                onClick = { tvFramePreviewOnPhone = true },
-                modifier = Modifier.minimumInteractiveComponentSize().testTag("switch_tv_frame_button"),
+            AnimatedVisibility(visible = showHintPill, enter = fadeIn(), exit = fadeOut()) {
+              Surface(
                 shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, plasma.primaryAccent.copy(alpha = 0.45f)),
+                color = Color.Black.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, plasma.primaryAccent.copy(alpha = 0.35f)),
               ) {
-                Icon(
-                  imageVector = ImageVector.vectorResource(R.drawable.ic_tv),
-                  contentDescription = null,
-                  tint = plasma.primaryAccent,
-                  modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                  text = "TV 16:9 View",
-                  style = MaterialTheme.typography.labelSmall,
+                  text = "Tap or press OK for City & Plasma Settings",
+                  style = MaterialTheme.typography.labelSmall.copy(fontSize = 18.sp, lineHeight = 22.sp),
                   color = plasma.primaryTextColor,
+                  modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 )
-              }
-            } else {
-              AnimatedVisibility(visible = showHintPill, enter = fadeIn(), exit = fadeOut()) {
-                Surface(
-                  shape = RoundedCornerShape(50),
-                  color = Color.Black.copy(alpha = 0.72f),
-                  border = BorderStroke(1.dp, plasma.primaryAccent.copy(alpha = 0.35f)),
-                ) {
-                  Text(
-                    text = "Tap or press OK for City & Plasma Settings",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 18.sp, lineHeight = 22.sp),
-                    color = plasma.primaryTextColor,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                  )
-                }
               }
             }
 
@@ -490,7 +430,6 @@ fun ScreensaverRoute(
             }
           }
         }
-      }
     }
 
     AnimatedVisibility(visible = !isDreamMode && showSettings, enter = fadeIn(), exit = fadeOut()) {
@@ -687,397 +626,6 @@ private fun ErrorWeatherStage(
           Icon(imageVector = Icons.Rounded.Refresh, contentDescription = null)
           Spacer(modifier = Modifier.width(8.dp))
           Text("Retry")
-        }
-      }
-    }
-  }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TvPreviewPhoneStage(
-  weatherState: WeatherUiState,
-  settings: UserSettings,
-  clockDisplay: ClockDisplay,
-  plasma: PlasmaShieldState,
-  onUpdateDriftBounds: (Float, Float) -> Unit,
-  onOpenSettings: () -> Unit,
-  onRefresh: () -> Unit,
-  onPrevLocation: () -> Unit,
-  onNextLocation: () -> Unit,
-  onToggleUnit: () -> Unit,
-  onToggleDriftMotionMode: () -> Unit,
-  onSelectTextColor: (TextColorOption) -> Unit,
-  onSwitchToPortraitFill: () -> Unit,
-) {
-  var showColorDropdown by remember { mutableStateOf(false) }
-
-  Column(
-    modifier =
-      Modifier.fillMaxSize()
-        .background(Color.Black)
-        .safeDrawingPadding()
-        .padding(horizontal = 14.dp, vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    // Top Header
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Icon(
-          imageVector = ImageVector.vectorResource(R.drawable.ic_tv),
-          contentDescription = null,
-          tint = plasma.primaryAccent,
-          modifier = Modifier.size(20.dp),
-        )
-        Column {
-          Text(
-            text = "PlasmaGuard Weather TV Preview",
-            style = MaterialTheme.typography.titleMedium,
-            color = SoftFrostText,
-          )
-          Text(
-            text = "16:9 OLED / Plasma TV Simulation",
-            style = MaterialTheme.typography.labelSmall,
-            color = MutedSlateText,
-          )
-        }
-      }
-
-      Surface(
-        shape = RoundedCornerShape(50),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, plasma.primaryAccent.copy(alpha = 0.45f)),
-      ) {
-        Row(
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          Box(
-            modifier =
-              Modifier.size(7.dp)
-                .clip(CircleShape)
-                .graphicsLayer { alpha = 0.45f + 0.55f * plasma.pulseFraction }
-                .background(plasma.primaryAccent)
-          )
-          Text(
-            text = "DRIFT ACTIVE",
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = plasma.primaryTextColor,
-          )
-        }
-      }
-    }
-
-    // 16:9 Android TV Bezel Rendering Pure Black Widescreen Layout
-    Surface(
-      modifier = Modifier.fillMaxWidth().testTag("tv_bezel_preview"),
-      shape = RoundedCornerShape(14.dp),
-      color = Color.Black,
-      border = BorderStroke(2.dp, Color(0xFF202736)),
-      shadowElevation = 12.dp,
-    ) {
-      Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-          modifier =
-            Modifier.fillMaxWidth()
-              .padding(6.dp)
-              .clip(RoundedCornerShape(8.dp))
-              .background(Color.Black)
-              .clickable(onClick = onOpenSettings)
-        ) {
-          ScaledTvViewport(modifier = Modifier.fillMaxWidth()) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-              when (weatherState) {
-                is WeatherUiState.Loading ->
-                  LoadingWeatherStage(plasma = plasma)
-                is WeatherUiState.Error ->
-                  ErrorWeatherStage(
-                    message = weatherState.message,
-                    plasma = plasma,
-                    showRetry = false,
-                    onRetry = onRefresh,
-                  )
-                is WeatherUiState.Ready ->
-                  ScreensaverWeatherCanvas(
-                    snapshot = weatherState.snapshot,
-                    settings = settings,
-                    clockDisplay = clockDisplay,
-                    plasma = plasma,
-                    forceTvWide = true,
-                    onUpdateDriftBounds = onUpdateDriftBounds,
-                  )
-              }
-            }
-          }
-        }
-        // Subtle TV bezel chin & standby LED
-        Box(
-          modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Box(
-            modifier =
-              Modifier.size(width = 18.dp, height = 3.dp)
-                .clip(RoundedCornerShape(50))
-                .background(plasma.primaryAccent.copy(alpha = 0.6f))
-          )
-        }
-      }
-    }
-
-    // Quick TV Preview Companion Controls
-    Surface(
-      modifier = Modifier.fillMaxWidth(),
-      shape = RoundedCornerShape(18.dp),
-      color = MidnightSlate,
-      border = BorderStroke(1.dp, SubtleOutline),
-    ) {
-      Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Text(
-          text = "TV Remote & Preview Controls",
-          style = MaterialTheme.typography.titleMedium,
-          color = SoftFrostText,
-        )
-        Text(
-          text =
-            "This emulator runs a phone profile, so PlasmaGuard Weather displays the true 16:9 Android TV screensaver above. On an Android TV or System Screensaver (DreamService), it fills the entire display automatically.",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MutedSlateText,
-        )
-
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Button(
-            onClick = onOpenSettings,
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("open_settings_button"),
-            shape = RoundedCornerShape(12.dp),
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = plasma.primaryAccent,
-                contentColor = ObsidianBlack,
-              ),
-          ) {
-            Icon(imageVector = Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("City & Plasma Settings", fontWeight = FontWeight.SemiBold)
-          }
-
-          if (settings.savedLocations.size > 1) {
-            val currentIdx =
-              settings.savedLocations
-                .indexOfFirst { it.matches(settings.latitude, settings.longitude) }
-                .let { if (it >= 0) it else 0 }
-            Surface(
-              shape = RoundedCornerShape(12.dp),
-              color = Color.Transparent,
-              border = BorderStroke(1.dp, SubtleOutline),
-            ) {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                  onClick = onPrevLocation,
-                  modifier = Modifier.minimumInteractiveComponentSize().testTag("preview_prev_city_button"),
-                ) {
-                  Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_left),
-                    contentDescription = "Previous saved city",
-                    tint = plasma.primaryAccent,
-                  )
-                }
-                Text(
-                  text = "${settings.cityName} (${currentIdx + 1}/${settings.savedLocations.size})",
-                  style = MaterialTheme.typography.labelLarge,
-                  color = SoftFrostText,
-                )
-                IconButton(
-                  onClick = onNextLocation,
-                  modifier = Modifier.minimumInteractiveComponentSize().testTag("preview_next_city_button"),
-                ) {
-                  Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right),
-                    contentDescription = "Next saved city",
-                    tint = plasma.primaryAccent,
-                  )
-                }
-              }
-            }
-          }
-
-          OutlinedButton(
-            onClick = onToggleUnit,
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("quick_unit_toggle_button"),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, SubtleOutline),
-          ) {
-            Text(
-              text = "Unit: ${settings.temperatureUnit.symbol}",
-              color = SoftFrostText,
-            )
-          }
-
-          OutlinedButton(
-            onClick = onToggleDriftMotionMode,
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("quick_motion_mode_toggle_button"),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, AuroraCyan.copy(alpha = 0.55f)),
-          ) {
-            Icon(
-              imageVector = ImageVector.vectorResource(R.drawable.ic_open_with),
-              contentDescription = null,
-              tint = AuroraCyan,
-              modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-              text = "Motion: ${settings.driftMotionMode.label}",
-              color = SoftFrostText,
-            )
-          }
-
-          Box {
-            OutlinedButton(
-              onClick = { showColorDropdown = true },
-              modifier = Modifier.minimumInteractiveComponentSize().testTag("quick_color_shift_dropdown"),
-              shape = RoundedCornerShape(12.dp),
-              border = BorderStroke(1.dp, SubtleOutline),
-            ) {
-              Icon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_palette),
-                contentDescription = null,
-                tint = plasma.primaryAccent,
-                modifier = Modifier.size(16.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-              Text(
-                text = "Text Color: ${settings.textColorOption.label}",
-                color = SoftFrostText,
-              )
-              Spacer(modifier = Modifier.width(2.dp))
-              Icon(
-                imageVector = Icons.Rounded.ArrowDropDown,
-                contentDescription = null,
-                tint = plasma.primaryAccent,
-                modifier = Modifier.size(18.dp),
-              )
-            }
-
-            DropdownMenu(
-              expanded = showColorDropdown,
-              onDismissRequest = { showColorDropdown = false },
-              modifier = Modifier.background(ElevatedSurface),
-            ) {
-              TextColorOption.entries.forEach { option ->
-                val isSelected = option == settings.textColorOption
-                DropdownMenuItem(
-                  text = {
-                    Text(
-                      text = option.label,
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = SoftFrostText,
-                      fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                  },
-                  trailingIcon =
-                    if (isSelected) {
-                      {
-                        Icon(
-                          imageVector = Icons.Rounded.Check,
-                          contentDescription = "Selected",
-                          tint = AuroraCyan,
-                        )
-                      }
-                    } else {
-                      null
-                    },
-                  onClick = {
-                    onSelectTextColor(option)
-                    showColorDropdown = false
-                  },
-                )
-              }
-            }
-          }
-
-          OutlinedButton(
-            onClick = onRefresh,
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("quick_refresh_button"),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, SubtleOutline),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.Refresh,
-              contentDescription = null,
-              tint = plasma.primaryAccent,
-              modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Refresh", color = SoftFrostText)
-          }
-
-          OutlinedButton(
-            onClick = onSwitchToPortraitFill,
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("switch_portrait_fill_button"),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, SubtleOutline),
-          ) {
-            Icon(
-              imageVector = ImageVector.vectorResource(R.drawable.ic_smartphone),
-              contentDescription = null,
-              tint = MutedSlateText,
-              modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Fill Portrait Screen", color = SoftFrostText)
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun ScaledTvViewport(
-  modifier: Modifier = Modifier,
-  content: @Composable () -> Unit,
-) {
-  val density = LocalDensity.current
-  val tvDensity = remember(density.density) { Density(density = density.density, fontScale = 1f) }
-  val virtualWidthPx = with(tvDensity) { 960.dp.roundToPx() }
-  val virtualHeightPx = with(tvDensity) { 540.dp.roundToPx() }
-
-  CompositionLocalProvider(LocalDensity provides tvDensity) {
-    Layout(
-      content = content,
-      modifier = modifier.clipToBounds(),
-    ) { measurables, constraints ->
-      val targetWidth = constraints.maxWidth.coerceAtLeast(1)
-      val scale = targetWidth.toFloat() / virtualWidthPx.toFloat()
-      val targetHeight = (virtualHeightPx * scale).roundToInt().coerceAtLeast(1)
-
-      val placeables =
-        measurables.map { measurable ->
-          measurable.measure(Constraints.fixed(virtualWidthPx, virtualHeightPx))
-        }
-
-      layout(targetWidth, targetHeight) {
-        placeables.forEach { placeable ->
-          placeable.placeWithLayer(0, 0) {
-            transformOrigin = TransformOrigin(0f, 0f)
-            scaleX = scale
-            scaleY = scale
-          }
         }
       }
     }
