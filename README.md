@@ -103,3 +103,46 @@ Pick a **Display Text Color** theme for all screen typography and accents:
 2. Go to **Device Preferences** → **Screen saver** *(location may vary slightly by Android TV / Google TV version)*.
 3. Select **Screen saver** → **PlasmaGuard Weather**.
 4. Adjust **When to start** to your preferred idle timeout.
+
+### Google TV / Chromecast (Android 12+) ADB Commands
+On newer Google TV devices where third-party screensavers are hidden from the system picker, connect with ADB and run these single-line commands:
+
+- **Set PlasmaGuard Weather as the default screensaver:**
+  ```bash
+  adb shell settings put secure screensaver_components com.aistudio.plasmasky.tvxmpq/com.example.dream.WeatherDreamService
+  ```
+
+- **Revert back to Google TV Ambient Mode:**
+  ```bash
+  adb shell settings put secure screensaver_components com.google.android.apps.tv.dreamx/.service.Backdrop
+  ```
+
+- **Set the idle timer before the screensaver starts** *(in milliseconds)*:
+  ```bash
+  # 2 minutes (120000 ms)
+  adb shell settings put system screen_off_timeout 120000
+
+  # 5 minutes (300000 ms)
+  adb shell settings put system screen_off_timeout 300000
+
+  # 10 minutes (600000 ms)
+  adb shell settings put system screen_off_timeout 600000
+
+  # 15 minutes (900000 ms)
+  adb shell settings put system screen_off_timeout 900000
+
+  # 30 minutes (1800000 ms)
+  adb shell settings put system screen_off_timeout 1800000
+
+  # 45 minutes (2700000 ms)
+  adb shell settings put system screen_off_timeout 2700000
+
+  # 60 minutes (3600000 ms)
+  adb shell settings put system screen_off_timeout 3600000
+  ```
+
+- **Check current values:**
+  ```bash
+  adb shell settings get secure screensaver_components
+  adb shell settings get system screen_off_timeout
+  ```
