@@ -450,11 +450,12 @@ fun SettingsOverlay(
                     .onGloballyPositioned { rightColumnFocusRegistry.columnCoords = it }
                     .onSizeChanged { rightColumnFocusRegistry.columnWidthPx = it.width.toFloat() }
                     .onPreviewKeyEvent { event ->
-                      rightColumnFocusRegistry.handleVerticalKeyEvent(
-                        event = event,
-                        rowTolerancePx = rowTolerancePx,
-                        onExitTop = { closeButtonFocusRequester.requestFocus() },
-                      )
+                      rightColumnFocusRegistry.handleRightKeyEvent(event) ||
+                        rightColumnFocusRegistry.handleVerticalKeyEvent(
+                          event = event,
+                          rowTolerancePx = rowTolerancePx,
+                          onExitTop = { closeButtonFocusRequester.requestFocus() },
+                        )
                     },
                 verticalArrangement = Arrangement.spacedBy(14.dp),
               ) {

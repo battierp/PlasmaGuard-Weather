@@ -1618,4 +1618,101 @@ class ExampleRobolectricTest {
         .contains("com.google.android.apps.tv.dreamx/.service.Backdrop")
     )
   }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `dpad right on rightmost right-column controls never jumps up to close or previous rows`() {
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(960.dp, 540.dp)) {
+          com.example.ui.screens.SettingsOverlay(
+            settings = UserSettings(),
+            citySearchState = com.example.ui.CitySearchUiState(),
+            activeAlerts = emptyList(),
+            accentColor = AuroraCyan,
+            onDismiss = {},
+            onQueryChange = {},
+            onSearchSubmit = {},
+            onSelectCity = {},
+            onSelectSavedLocation = {},
+            onRemoveSavedLocation = {},
+            onToggleAutoRotateLocations = {},
+            onSelectUnit = {},
+            onSelectWindUnit = {},
+            onToggle24Hour = {},
+            onToggle7DayForecast = {},
+            onToggleBottomBarTemp24h = {},
+            onToggleBottomBarWind = {},
+            onToggleBottomBarAirQuality = {},
+            onToggleBottomBarPrecipitation = {},
+            onToggleSevereAlerts = {},
+            onSelectDriftIntensity = {},
+            onSelectDriftMotionMode = {},
+            onSelectTextColor = {},
+            onRefreshWeather = {},
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+
+    fun isFocusedTag(tag: String): Boolean =
+      composeTestRule
+        .onAllNodes(
+          androidx.compose.ui.test.hasTestTag(tag) and androidx.compose.ui.test.isFocused()
+        )
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+
+    // Pressing Right from temp unit should still step right to wind unit on the same row
+    val unitChip = composeTestRule.onNode(androidx.compose.ui.test.hasTestTag("unit_toggle_chip"))
+    unitChip.performScrollTo()
+    unitChip.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+    composeTestRule.waitForIdle()
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    unitChip.performKeyInput {
+      keyDown(androidx.compose.ui.input.key.Key.DirectionRight)
+      keyUp(androidx.compose.ui.input.key.Key.DirectionRight)
+    }
+    composeTestRule.waitForIdle()
+    assertTrue("Expected Right from Temp to move to Wind", isFocusedTag("wind_unit_toggle_chip"))
+
+    // Every rightmost control in the right column must keep focus on Right
+    val rightEdgeTags =
+      mutableListOf(
+        "clock_toggle_chip",
+        "motion_mode_dvd_bounce_chip",
+        "drift_fastest_chip",
+        "text_color_dropdown",
+        "refresh_weather_button",
+      )
+    val hasGrantBtn =
+      composeTestRule
+        .onAllNodes(androidx.compose.ui.test.hasTestTag("grant_install_permission_button"))
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+    rightEdgeTags.add(
+      if (hasGrantBtn) "grant_install_permission_button" else "check_app_update_button"
+    )
+
+    rightEdgeTags.forEach { tag ->
+      val node = composeTestRule.onNode(androidx.compose.ui.test.hasTestTag(tag))
+      node.performScrollTo()
+      node.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+      composeTestRule.waitForIdle()
+      assertTrue("Expected $tag to receive focus", isFocusedTag(tag))
+
+      @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+      node.performKeyInput {
+        keyDown(androidx.compose.ui.input.key.Key.DirectionRight)
+        keyUp(androidx.compose.ui.input.key.Key.DirectionRight)
+      }
+      composeTestRule.waitForIdle()
+      assertTrue(
+        "Expected D-Pad Right on $tag to stay on $tag instead of jumping up",
+        isFocusedTag(tag),
+      )
+    }
+  }
 }

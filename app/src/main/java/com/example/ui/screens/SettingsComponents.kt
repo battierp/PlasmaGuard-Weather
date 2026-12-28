@@ -566,6 +566,58 @@ internal class ColumnFocusRegistry {
     }.getOrNull()
   }
 
+  /**
+   * Moves focus to the nearest enabled sibling on the same horizontal row to the right,
+   * or consumes the event so Compose doesn't jump diagonally up to the Close button or an
+   * unrelated row above.
+   */
+  fun handleRightKeyEvent(event: KeyEvent): Boolean {
+    if (event.type != KeyEventType.KeyDown || event.key != Key.DirectionRight) return false
+    val current = entries.values.firstOrNull { it.isFocused } ?: return false
+    val currentRect = rectFor(current) ?: return false
+    val next = findSameRowRightTarget(current, currentRect)
+    if (next != null) {
+      runCatching { next.focusRequester.requestFocus() }
+    }
+    return true
+  }
+
+  private fun findSameRowRightTarget(
+    current: ColumnFocusEntry,
+    currentRect: Rect,
+  ): ColumnFocusEntry? {
+    var bestEntry: ColumnFocusEntry? = null
+    var bestHorizGap = Float.MAX_VALUE
+    var bestVertDiff = Float.MAX_VALUE
+
+    for (candidate in entries.values) {
+      if (candidate === current || !candidate.enabled) continue
+      val candRect = rectFor(candidate) ?: continue
+      if (candRect.isEmpty) continue
+
+      val overlapY = minOf(candRect.bottom, currentRect.bottom) - maxOf(candRect.top, currentRect.top)
+      val minHeight = minOf(candRect.height, currentRect.height).coerceAtLeast(1f)
+      val sameRow = overlapY >= minHeight * 0.4f
+      val strictlyRight =
+        candRect.center.x > currentRect.center.x + 4f && candRect.left >= currentRect.right - 6f
+      if (!sameRow || !strictlyRight) continue
+
+      val horizGap = (candRect.left - currentRect.right).coerceAtLeast(0f)
+      val vertDiff = kotlin.math.abs(candRect.center.y - currentRect.center.y)
+      val isBetter =
+        when {
+          horizGap != bestHorizGap -> horizGap < bestHorizGap
+          else -> vertDiff < bestVertDiff
+        }
+      if (isBetter) {
+        bestEntry = candidate
+        bestHorizGap = horizGap
+        bestVertDiff = vertDiff
+      }
+    }
+    return bestEntry
+  }
+
   fun handleVerticalKeyEvent(
     event: KeyEvent,
     rowTolerancePx: Float,
