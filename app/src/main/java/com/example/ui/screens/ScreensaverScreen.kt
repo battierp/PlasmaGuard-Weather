@@ -1091,6 +1091,8 @@ private fun ScaledTvViewport(
 @Composable
 private fun ScaledContentBox(
   scale: Float,
+  translationXDp: () -> Float,
+  translationYDp: () -> Float,
   modifier: Modifier = Modifier,
   content: @Composable () -> Unit,
 ) {
@@ -1107,9 +1109,12 @@ private fun ScaledContentBox(
     layout(scaledW, scaledH) {
       placeables.forEach { placeable ->
         placeable.placeWithLayer(0, 0) {
+          compositingStrategy = CompositingStrategy.Offscreen
           transformOrigin = TransformOrigin(0f, 0f)
           scaleX = scale
           scaleY = scale
+          translationX = translationXDp() * this.density
+          translationY = translationYDp() * this.density
         }
       }
     }
@@ -1223,12 +1228,9 @@ internal fun ScreensaverWeatherCanvas(
     ) {
       ScaledContentBox(
         scale = contentScale,
-        modifier =
-          Modifier.graphicsLayer {
-            compositingStrategy = CompositingStrategy.Offscreen
-            translationX = plasma.primaryOffsetXDpFloat * this.density
-            translationY = plasma.primaryOffsetYDpFloat * this.density
-          }.onSizeChanged { renderedSizePx = it },
+        translationXDp = { plasma.primaryOffsetXDpFloat },
+        translationYDp = { plasma.primaryOffsetYDpFloat },
+        modifier = Modifier.onSizeChanged { renderedSizePx = it },
       ) {
       if (isHeroOnly) {
         // Both 7-Day & 24-Hour OFF -> tight-wrap Hero with minimal borders for maximum TV-edge travel
