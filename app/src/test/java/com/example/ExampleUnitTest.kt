@@ -159,6 +159,62 @@ class ExampleUnitTest {
   }
 
   @Test
+  fun `sliding cube indicator follows roll direction and wraps cleanly at rail edges`() {
+    val pitch = 26f
+    // Normal forward step 0 -> 1 moves strictly downward
+    val forwardMid =
+      com.example.ui.components.computeSlidingPillTops(
+        count = 4,
+        currentIndex = 0,
+        nextIndex = 1,
+        rollDirection = 1,
+        isAnimating = true,
+        progress = 0.5f,
+        slotPitchPx = pitch,
+      )
+    assertEquals(listOf(13f), forwardMid)
+
+    // Forward wrap 3 -> 0 exits downward off bottom and enters downward from top
+    val wrapDownMid =
+      com.example.ui.components.computeSlidingPillTops(
+        count = 4,
+        currentIndex = 3,
+        nextIndex = 0,
+        rollDirection = 1,
+        isAnimating = true,
+        progress = 0.5f,
+        slotPitchPx = pitch,
+      )
+    assertEquals(listOf(91f, -13f), wrapDownMid)
+
+    // Reverse step 2 -> 1 moves strictly upward
+    val reverseMid =
+      com.example.ui.components.computeSlidingPillTops(
+        count = 4,
+        currentIndex = 2,
+        nextIndex = 1,
+        rollDirection = -1,
+        isAnimating = true,
+        progress = 0.5f,
+        slotPitchPx = pitch,
+      )
+    assertEquals(listOf(39f), reverseMid)
+
+    // Reverse wrap 0 -> 3 exits upward off top and enters upward from bottom
+    val wrapUpMid =
+      com.example.ui.components.computeSlidingPillTops(
+        count = 4,
+        currentIndex = 0,
+        nextIndex = 3,
+        rollDirection = -1,
+        isAnimating = true,
+        progress = 0.5f,
+        slotPitchPx = pitch,
+      )
+    assertEquals(listOf(-13f, 91f), wrapUpMid)
+  }
+
+  @Test
   fun `rotating cube cycles four forecast modes and maps labels`() {
     assertEquals(
       listOf(

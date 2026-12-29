@@ -1,9 +1,7 @@
 package com.example.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -46,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -225,8 +224,6 @@ fun RotatingHourlyCubePanel(
   val nextFace = enabledFaces[safeNextIndex]
   val enabledCount = enabledFaces.size
 
-  val activeIndicatorIndex = if (isAnimating) safeNextIndex else safeCurrentIndex
-
   Row(
     modifier =
       modifier
@@ -332,7 +329,11 @@ fun RotatingHourlyCubePanel(
     if (enabledCount > 1) {
       VerticalCubeIndicatorRail(
         count = enabledCount,
-        activeIndex = activeIndicatorIndex,
+        currentIndex = safeCurrentIndex,
+        nextIndex = safeNextIndex,
+        rollDirection = rollDirection,
+        isAnimating = isAnimating,
+        progressProvider = { rollProgress.value },
         plasma = plasma,
         compact = isCompact || isShortHeight,
         modifier =
@@ -343,54 +344,114 @@ fun RotatingHourlyCubePanel(
   }
 }
 
+internal fun computeSlidingPillTops(
+  count: Int,
+  currentIndex: Int,
+  nextIndex: Int,
+  rollDirection: Int,
+  isAnimating: Boolean,
+  progress: Float,
+  slotPitchPx: Float,
+): List<Float> {
+  if (count <= 0) return emptyList()
+  val safeCurrent = currentIndex.coerceIn(0, count - 1)
+  if (!isAnimating) return listOf(safeCurrent * slotPitchPx)
+
+  val safeNext = nextIndex.coerceIn(0, count - 1)
+  val p = progress.coerceIn(0f, 1f)
+  if (rollDirection >= 0) {
+    return if (safeNext > safeCurrent) {
+      listOf((safeCurrent + (safeNext - safeCurrent) * p) * slotPitchPx)
+    } else {
+      // Forward wrap (bottom -> top): exit downward off bottom while entering downward from top
+      listOf(
+        (safeCurrent + p) * slotPitchPx,
+        (-1f + p) * slotPitchPx,
+      )
+    }
+  } else {
+    return if (safeNext < safeCurrent) {
+      listOf((safeCurrent - (safeCurrent - safeNext) * p) * slotPitchPx)
+    } else {
+      // Reverse wrap (top -> bottom): exit upward off top while entering upward from bottom
+      listOf(
+        (safeCurrent - p) * slotPitchPx,
+        (count - p) * slotPitchPx,
+      )
+    }
+  }
+}
+
 @Composable
 private fun VerticalCubeIndicatorRail(
   count: Int,
-  activeIndex: Int,
+  currentIndex: Int,
+  nextIndex: Int,
+  rollDirection: Int,
+  isAnimating: Boolean,
+  progressProvider: () -> Float,
   plasma: PlasmaShieldState,
   compact: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  Column(
-    modifier = modifier,
-    verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
+  val activeWidth = 5.dp
+  val inactiveWidth = 3.dp
+  val slotHeight = if (compact) 14.dp else 18.dp
+  val inactiveTickHeight = if (compact) 5.dp else 6.dp
+  val gap = if (compact) 6.dp else 8.dp
+  val totalHeight = slotHeight * count + gap * (count - 1)
+  val inactiveColor = plasma.secondaryTextColor.copy(alpha = 0.26f)
+  val activeColor = plasma.primaryAccent
+
+  Canvas(
+    modifier = modifier.width(activeWidth).height(totalHeight),
   ) {
+    val activeWPx = activeWidth.toPx()
+    val inactiveWPx = inactiveWidth.toPx()
+    val slotHPx = slotHeight.toPx()
+    val tickHPx = inactiveTickHeight.toPx()
+    val gapPx = gap.toPx()
+    val pitchPx = slotHPx + gapPx
+    val centerX = size.width / 2f
+    val inactiveRadius = inactiveWPx / 2f
+    val activeRadius = activeWPx / 2f
+    val tickOffsetY = (slotHPx - tickHPx) / 2f
+
+    // Fixed short muted ticks (never move or resize)
     for (idx in 0 until count) {
-      val selected = idx == activeIndex
-      val pillWidth by
-        animateDpAsState(
-          targetValue = if (selected) 5.dp else 3.dp,
-          animationSpec = tween(durationMillis = 220),
-          label = "cube_indicator_width_$idx",
-        )
-      val pillHeight by
-        animateDpAsState(
-          targetValue =
-            when {
-              selected && compact -> 22.dp
-              selected -> 30.dp
-              compact -> 7.dp
-              else -> 10.dp
-            },
-          animationSpec = tween(durationMillis = 220),
-          label = "cube_indicator_height_$idx",
-        )
-      val pillColor by
-        animateColorAsState(
-          targetValue =
-            if (selected) plasma.primaryAccent
-            else plasma.secondaryTextColor.copy(alpha = 0.28f),
-          animationSpec = tween(durationMillis = 220),
-          label = "cube_indicator_color_$idx",
-        )
-      Box(
-        modifier =
-          Modifier.width(pillWidth)
-            .height(pillHeight)
-            .clip(CircleShape)
-            .background(pillColor)
+      drawRoundRect(
+        color = inactiveColor,
+        topLeft = Offset(centerX - inactiveRadius, idx * pitchPx + tickOffsetY),
+        size = Size(inactiveWPx, tickHPx),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(inactiveRadius, inactiveRadius),
       )
+    }
+
+    // One bold bright active pill sliding strictly in lockstep with the cube roll direction
+    val pillTops =
+      computeSlidingPillTops(
+        count = count,
+        currentIndex = currentIndex,
+        nextIndex = nextIndex,
+        rollDirection = rollDirection,
+        isAnimating = isAnimating,
+        progress = progressProvider(),
+        slotPitchPx = pitchPx,
+      )
+    clipRect(
+      left = 0f,
+      top = 0f,
+      right = size.width,
+      bottom = size.height,
+    ) {
+      pillTops.forEach { topY ->
+        drawRoundRect(
+          color = activeColor,
+          topLeft = Offset(centerX - activeRadius, topY),
+          size = Size(activeWPx, slotHPx),
+          cornerRadius = androidx.compose.ui.geometry.CornerRadius(activeRadius, activeRadius),
+        )
+      }
     }
   }
 }
