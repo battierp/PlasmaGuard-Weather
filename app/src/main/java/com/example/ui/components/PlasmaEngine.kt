@@ -346,7 +346,7 @@ fun rememberPlasmaShieldState(
         }
 
         // Wide travel (90% Clockwise / Brush Stroke, 80% DVD Bounce, or Hero-only TV edge travel) uses smooth visible screen traversal
-        // at 4, 8, 12, 16, and 20 dp/sec (1x..5x); tight anti-burn-in drift scales cleanly by 1x..5x.
+        // at 2, 4, 8, 12, and 16 dp/sec (0.5x..4x; DVD Bounce 1.6/1.2..12.8/9.6 dp/sec); tight anti-burn-in drift scales cleanly by 0.5x..4x.
         val isWideTravel = maxX > 30.0 || maxY > 24.0
         val speedX =
           if (isWideTravel) 3.2 * currentSpeedMultiplier

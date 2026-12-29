@@ -125,8 +125,10 @@ import com.example.ui.components.PlasmaShieldState
 import com.example.ui.components.RotatingHeroDetailsCube
 import com.example.ui.components.RotatingHourlyCubePanel
 import com.example.ui.components.SevereWeatherAlertBanner
+import com.example.ui.components.LocalWeatherGlyphPhase
 import com.example.ui.components.WeatherGlyph
 import com.example.ui.components.rememberPlasmaShieldState
+import com.example.ui.components.rememberSharedWeatherGlyphPhase
 import com.example.ui.components.resolveEnabledBottomBarFaces
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.BrightCoral
@@ -771,6 +773,8 @@ internal fun ScreensaverWeatherCanvas(
           .clipToBounds(),
       contentAlignment = Alignment.Center,
     ) {
+      val sharedGlyphPhase = rememberSharedWeatherGlyphPhase()
+      CompositionLocalProvider(LocalWeatherGlyphPhase provides sharedGlyphPhase) {
       ScaledContentBox(
         scale = contentScale,
         translationXDp = { plasma.primaryOffsetXDpFloat },
@@ -1031,6 +1035,7 @@ internal fun ScreensaverWeatherCanvas(
           }
         }
       }
+    }
     }
     }
   }
@@ -1628,7 +1633,6 @@ private fun DailyForecastCard(
           condition = day.condition,
           plasmaAccent = plasma.primaryAccent,
           size = glyphSize,
-          animated = false,
         )
         Text(
           text = day.condition.shortLabel,

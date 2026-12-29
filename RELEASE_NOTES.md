@@ -1,6 +1,8 @@
 # PlasmaGuard Weather Release Notes
 
 ## Latest Updates
+- Reduced all drift speeds down a notch (**2, 4, 8, 12, and 16 dp/s** for Clockwise/Brush Stroke, and **1.6/1.2 to 12.8/9.6 dp/s** for DVD Bounce) with **Slowest** as the new default, and placed a stationary, larger vertical indicator rail to the right of the rotating bottom forecast cube with smooth active-pill transitions so it's easy to see from across the room.
+- Animated the 7-day and 24-hour forecast weather icons alongside the hero icon using a single shared 6-second animation timer so every icon stays in sync with no extra animation timers.
 - Fixed the bottom forecast bar's 3D cube roll momentarily protruding up over the bottom line of the hero cluster by scaling the rolling cube to stay inside its own vertical slot and layering the hero and 7-day panels above it.
 - Set the app to launch directly into landscape (`sensorLandscape`) with smooth rotation handling (no activity restart on orientation changes) and removed the boxed phone TV Preview / Remote Controls screen so every device launches straight into the fullscreen screensaver.
 - Added a new **Brush Stroke** vertical-only motion mode after Clockwise and DVD Bounce: starts at the top-left corner, sweeps straight down and up across the full height (eliminating horizontal drift shimmer while moving), steps a few pixels sideways at each edge, and reverses cleanly across the screen borders in a continuous loop.

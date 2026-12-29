@@ -62,17 +62,17 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun `drift intensity exposes slowest through fastest at 4 to 20 dp per sec with medium default`() {
+  fun `drift intensity exposes slowest through fastest at 2 to 16 dp per sec with slowest default`() {
     assertEquals(
       listOf("Slowest", "Slow", "Medium", "Fast", "Fastest"),
       DriftIntensity.entries.map { it.label },
     )
     assertEquals(
-      listOf(1.0f, 2.0f, 3.0f, 4.0f, 5.0f),
+      listOf(0.5f, 1.0f, 2.0f, 3.0f, 4.0f),
       DriftIntensity.entries.map { it.speedMultiplier },
     )
-    assertEquals(DriftIntensity.BALANCED, UserSettings().driftIntensity)
-    assertEquals("Medium", UserSettings().driftIntensity.label)
+    assertEquals(DriftIntensity.SLOWEST, UserSettings().driftIntensity)
+    assertEquals("Slowest", UserSettings().driftIntensity.label)
   }
 
   @Test

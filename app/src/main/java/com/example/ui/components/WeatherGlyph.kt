@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -154,6 +155,23 @@ private val FogRowFractions = floatArrayOf(0.22f, 0.50f, 0.78f)
 private val SnowXFractions = floatArrayOf(0.24f, 0.50f, 0.76f)
 private val StormOutlineStroke = Stroke(width = 1f)
 
+val LocalWeatherGlyphPhase = staticCompositionLocalOf<State<Float>?> { null }
+
+@Composable
+fun rememberSharedWeatherGlyphPhase(): State<Float> {
+  val transition = rememberInfiniteTransition(label = "shared_weather_glyph")
+  return transition.animateFloat(
+    initialValue = 0f,
+    targetValue = 1f,
+    animationSpec =
+      infiniteRepeatable(
+        animation = tween(durationMillis = 6000, easing = LinearEasing),
+        repeatMode = RepeatMode.Restart,
+      ),
+    label = "shared_glyph_phase",
+  )
+}
+
 @Composable
 fun WeatherGlyph(
   condition: WeatherCondition,
@@ -162,21 +180,12 @@ fun WeatherGlyph(
   size: Dp = 48.dp,
   animated: Boolean = true,
 ) {
+  val sharedPhase = LocalWeatherGlyphPhase.current
   val phaseState =
-    if (animated) {
-      val transition = rememberInfiniteTransition(label = "weather_glyph")
-      transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec =
-          infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-          ),
-        label = "glyph_phase",
-      )
-    } else {
-      StaticZeroPhase
+    when {
+      !animated -> StaticZeroPhase
+      sharedPhase != null -> sharedPhase
+      else -> rememberSharedWeatherGlyphPhase()
     }
   val cache = remember { GlyphRenderCache() }
   val canvasModifier = if (size == Dp.Unspecified) modifier else modifier.size(size)

@@ -35,7 +35,7 @@ data class UserSettings(
   val temperatureUnit: TemperatureUnit = TemperatureUnit.FAHRENHEIT,
   val windSpeedUnit: WindSpeedUnit = WindSpeedUnit.MPH,
   val use24HourClock: Boolean = false,
-  val driftIntensity: DriftIntensity = DriftIntensity.BALANCED,
+  val driftIntensity: DriftIntensity = DriftIntensity.SLOWEST,
   val driftMotionMode: DriftMotionMode = DriftMotionMode.CLOCKWISE,
   val textColorOption: TextColorOption = TextColorOption.WHITE,
   val show7DayForecast: Boolean = true,
@@ -125,7 +125,7 @@ class UserPreferencesRepository(
         driftIntensity =
           prefs[Keys.DRIFT_INTENSITY]?.let { name ->
             DriftIntensity.entries.firstOrNull { it.name == name }
-          } ?: DriftIntensity.BALANCED,
+          } ?: DriftIntensity.SLOWEST,
         driftMotionMode =
           prefs[Keys.DRIFT_MOTION_MODE]?.let { name ->
             DriftMotionMode.entries.firstOrNull { it.name == name }

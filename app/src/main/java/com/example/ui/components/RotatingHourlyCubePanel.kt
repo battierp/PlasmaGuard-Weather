@@ -1,7 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -223,26 +225,32 @@ fun RotatingHourlyCubePanel(
   val nextFace = enabledFaces[safeNextIndex]
   val enabledCount = enabledFaces.size
 
-  Box(
+  val activeIndicatorIndex = if (isAnimating) safeNextIndex else safeCurrentIndex
+
+  Row(
     modifier =
       modifier
         .semantics { stateDescription = currentFace.title }
         .testTag("hourly_forecast_section"),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    enabledFaces.forEachIndexed { facePosition, entry ->
-      val isCurrent = entry == currentFace
-      val isNext = enabledCount > 1 && entry == nextFace && entry != currentFace
-      key(entry) {
-        CubeFacePanelContent(
-          face = entry,
-          facePosition = facePosition,
-          enabledCount = enabledCount,
-          snapshot = snapshot,
-          use24Hour = use24Hour,
-          plasma = plasma,
-          isCompact = isCompact,
-          isShortHeight = isShortHeight,
-          expandHeight = expandHeight,
+    Box(
+      modifier =
+        Modifier.weight(1f)
+          .then(if (expandHeight) Modifier.fillMaxHeight() else Modifier),
+    ) {
+      enabledFaces.forEachIndexed { _, entry ->
+        val isCurrent = entry == currentFace
+        val isNext = enabledCount > 1 && entry == nextFace && entry != currentFace
+        key(entry) {
+          CubeFacePanelContent(
+            face = entry,
+            snapshot = snapshot,
+            use24Hour = use24Hour,
+            plasma = plasma,
+            isCompact = isCompact,
+            isShortHeight = isShortHeight,
+            expandHeight = expandHeight,
           modifier =
             Modifier.fillMaxWidth()
               .then(if (expandHeight) Modifier.fillMaxHeight() else Modifier)
@@ -319,14 +327,77 @@ fun RotatingHourlyCubePanel(
         )
       }
     }
+    }
+
+    if (enabledCount > 1) {
+      VerticalCubeIndicatorRail(
+        count = enabledCount,
+        activeIndex = activeIndicatorIndex,
+        plasma = plasma,
+        compact = isCompact || isShortHeight,
+        modifier =
+          Modifier.padding(start = 2.dp, end = 6.dp)
+            .testTag("bottom_bar_cube_indicator"),
+      )
+    }
+  }
+}
+
+@Composable
+private fun VerticalCubeIndicatorRail(
+  count: Int,
+  activeIndex: Int,
+  plasma: PlasmaShieldState,
+  compact: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    for (idx in 0 until count) {
+      val selected = idx == activeIndex
+      val pillWidth by
+        animateDpAsState(
+          targetValue = if (selected) 5.dp else 3.dp,
+          animationSpec = tween(durationMillis = 220),
+          label = "cube_indicator_width_$idx",
+        )
+      val pillHeight by
+        animateDpAsState(
+          targetValue =
+            when {
+              selected && compact -> 22.dp
+              selected -> 30.dp
+              compact -> 7.dp
+              else -> 10.dp
+            },
+          animationSpec = tween(durationMillis = 220),
+          label = "cube_indicator_height_$idx",
+        )
+      val pillColor by
+        animateColorAsState(
+          targetValue =
+            if (selected) plasma.primaryAccent
+            else plasma.secondaryTextColor.copy(alpha = 0.28f),
+          animationSpec = tween(durationMillis = 220),
+          label = "cube_indicator_color_$idx",
+        )
+      Box(
+        modifier =
+          Modifier.width(pillWidth)
+            .height(pillHeight)
+            .clip(CircleShape)
+            .background(pillColor)
+      )
+    }
   }
 }
 
 @Composable
 private fun CubeFacePanelContent(
   face: HourlyCubeFace,
-  facePosition: Int,
-  enabledCount: Int,
   snapshot: WeatherSnapshot,
   use24Hour: Boolean,
   plasma: PlasmaShieldState,
@@ -478,28 +549,6 @@ private fun CubeFacePanelContent(
           textAlign = TextAlign.Center,
           modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 42.dp),
         )
-
-        if (enabledCount > 1) {
-          Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            for (idx in 0 until enabledCount) {
-              val selected = idx == facePosition
-              Box(
-                modifier =
-                  Modifier.height(4.dp)
-                    .width(if (selected) 12.dp else 4.dp)
-                    .clip(CircleShape)
-                    .background(
-                      if (selected) plasma.primaryTextColor.copy(alpha = 0.85f)
-                      else plasma.secondaryTextColor.copy(alpha = 0.30f)
-                    )
-              )
-            }
-          }
-        }
       }
 
       BoxWithConstraints(
@@ -783,7 +832,6 @@ private fun CubeSlotCard(
                 condition = forecastSlot.condition,
                 plasmaAccent = plasma.primaryAccent,
                 size = glyphSize,
-                animated = false,
               )
             }
           }
