@@ -341,6 +341,23 @@ fun formatPhotonResult(feature: PhotonFeatureDto): CitySearchResult? {
   )
 }
 
+/**
+ * Formats a search suggestion into `(primaryLine, secondaryLine)`.
+ * Street/address matches show the street name on top and the city/state/ZIP context beneath;
+ * plain city matches stay single-line (`displayName`, `null`).
+ */
+fun formatSearchSuggestionLines(city: CitySearchResult): Pair<String, String?> {
+  val address = city.addressLine?.trim()?.takeIf { it.isNotEmpty() } ?: return city.displayName to null
+  val commaIndex = address.indexOf(',')
+  return if (commaIndex > 0) {
+    val streetPrimary = address.substring(0, commaIndex).trim()
+    val locationContext = address.substring(commaIndex + 1).trim().takeIf { it.isNotEmpty() }
+    streetPrimary to (locationContext ?: city.displayName)
+  } else {
+    address to city.displayName
+  }
+}
+
 fun formatLiveObservationSummary(
   sourceLabel: String?,
   obsEpochMs: Long?,

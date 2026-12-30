@@ -100,6 +100,7 @@ import com.example.data.model.TextColorOption
 import com.example.data.model.WeatherAlert
 import com.example.data.model.WindSpeedUnit
 import com.example.data.model.normalizeVersionTag
+import com.example.data.repository.formatSearchSuggestionLines
 import com.example.ui.AppUpdateUiState
 import com.example.ui.CitySearchUiState
 import com.example.ui.theme.BrightGold
@@ -839,20 +840,21 @@ private fun LocationsSectionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
+            val (primaryLine, secondaryLine) = formatSearchSuggestionLines(city)
             Column(
               modifier = Modifier.weight(1f),
               verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
               Text(
-                text = city.displayName,
+                text = primaryLine,
                 style = MaterialTheme.typography.bodyMedium,
                 color = SoftFrostText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
-              if (!city.addressLine.isNullOrBlank()) {
+              if (!secondaryLine.isNullOrBlank()) {
                 Text(
-                  text = city.addressLine,
+                  text = secondaryLine,
                   style = MaterialTheme.typography.labelSmall,
                   color = SettingsHelperColor,
                   maxLines = 1,

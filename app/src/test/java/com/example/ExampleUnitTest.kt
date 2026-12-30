@@ -1144,6 +1144,46 @@ class ExampleUnitTest {
   }
 
   @Test
+  fun `formatSearchSuggestionLines puts street first and keeps cities single line`() {
+    val streetMatch =
+      com.example.data.model.CitySearchResult(
+        name = "Santa Clarita",
+        admin1 = "California",
+        country = "United States",
+        latitude = 34.434,
+        longitude = -118.556,
+        addressLine = "Decoro Drive, Santa Clarita, California 91350",
+        isAddressMatch = true,
+      )
+    assertEquals(
+      "Decoro Drive" to "Santa Clarita, California 91350",
+      com.example.data.repository.formatSearchSuggestionLines(streetMatch),
+    )
+
+    val bareStreetMatch =
+      streetMatch.copy(addressLine = "Declaration Road")
+    assertEquals(
+      "Declaration Road" to "Santa Clarita, California, United States",
+      com.example.data.repository.formatSearchSuggestionLines(bareStreetMatch),
+    )
+
+    val cityMatch =
+      com.example.data.model.CitySearchResult(
+        name = "Val Verde",
+        admin1 = "California",
+        country = "United States",
+        latitude = 34.445,
+        longitude = -118.659,
+        addressLine = null,
+        isAddressMatch = false,
+      )
+    assertEquals(
+      "Val Verde, California, United States" to null,
+      com.example.data.repository.formatSearchSuggestionLines(cityMatch),
+    )
+  }
+
+  @Test
   fun `iso timestamp parser and observation summary work reliably`() {
     val ts = com.example.data.repository.parseIsoTimestampEpochMs("2026-12-30T08:00:00+00:00")
     assertTrue(ts != null)

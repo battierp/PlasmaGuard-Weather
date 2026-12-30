@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.HourlyMetricSlot
 import com.example.data.model.PrecipitationUnit
 import com.example.data.model.WeatherSnapshot
+import com.example.ui.screens.AutoShrinkSingleLineText
 import com.example.ui.theme.SoftFrostText
 import com.example.ui.theme.SpaceGroteskFontFamily
 import java.util.Locale
@@ -267,38 +269,48 @@ internal fun PrecipitationTimelinePanel(
   val tickFontSp = if (isCompact || isShortHeight) 10.sp else 12.sp
   val barShape = RoundedCornerShape(10.dp)
 
-  BoxWithConstraints(
-    modifier =
-      modifier
-        .testTag("precip_timeline_panel")
-        .padding(horizontal = 2.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    val trackWidthDp = maxWidth
-    val density = LocalDensity.current
+  val cardCompact = isCompact || isShortHeight
+  val unclippedLineHeightStyle =
+    LineHeightStyle(
+      alignment = LineHeightStyle.Alignment.Center,
+      trim = LineHeightStyle.Trim.None,
+    )
 
+  Box(
+    modifier = modifier.background(Color.Black).testTag("precip_timeline_panel"),
+  ) {
     Column(
       modifier =
         Modifier.fillMaxWidth()
-          .then(if (expandHeight) Modifier.padding(vertical = 4.dp) else Modifier.padding(vertical = 6.dp)),
-      verticalArrangement = Arrangement.Center,
+          .then(if (expandHeight) Modifier.fillMaxSize() else Modifier)
+          .padding(
+            start = 8.dp,
+            end = 8.dp,
+            top = if (cardCompact) 4.dp else 8.dp,
+            bottom = if (cardCompact) 6.dp else 10.dp,
+          ),
+      verticalArrangement =
+        Arrangement.spacedBy(if (isShortHeight) 4.dp else 6.dp, Alignment.CenterVertically),
     ) {
-      // Quiet contextual header matching OLED minimalism
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+      // Centered header matching every other bottom forecast cube face
+      Box(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
       ) {
-        Text(
-          text = "12-HOUR PRECIPITATION",
+        AutoShrinkSingleLineText(
+          text = HourlyCubeFace.RAINFALL_12H.title,
           style =
             MaterialTheme.typography.labelSmall.copy(
-              fontSize = if (isCompact || isShortHeight) 10.sp else 11.sp,
-              letterSpacing = 0.8.sp,
-              fontWeight = FontWeight.Medium,
+              fontSize = if (cardCompact) 15.sp else 18.sp,
+              lineHeight = if (cardCompact) 20.sp else 24.sp,
+              lineHeightStyle = unclippedLineHeightStyle,
             ),
-          color = plasma.secondaryTextColor.copy(alpha = 0.82f),
-          maxLines = 1,
+          color = plasma.primaryTextColor,
+          minFontSize = 11.sp,
+          textAlign = TextAlign.Center,
+          modifier =
+            Modifier.align(Alignment.Center)
+              .fillMaxWidth()
+              .padding(horizontal = if (!allDry) 84.dp else 42.dp),
         )
         if (!allDry) {
           val totalPrecipMm = segments.sumOf { it.totalAmountMm }
@@ -307,18 +319,27 @@ internal fun PrecipitationTimelinePanel(
             style =
               MaterialTheme.typography.labelSmall.copy(
                 fontFamily = SpaceGroteskFontFamily,
-                fontSize = if (isCompact || isShortHeight) 10.sp else 11.sp,
+                fontSize = if (cardCompact) 10.sp else 12.sp,
                 fontWeight = FontWeight.Medium,
               ),
             color = plasma.primaryAccent.copy(alpha = 0.90f),
             maxLines = 1,
+            modifier = Modifier.align(Alignment.CenterEnd),
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(if (isCompact || isShortHeight) 4.dp else 6.dp))
+      BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        val trackWidthDp = maxWidth
+        val density = LocalDensity.current
 
-      // Contiguous banded rainfall ribbon
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          verticalArrangement = Arrangement.Center,
+        ) {
+          // Contiguous banded rainfall ribbon
       Box(
         modifier =
           Modifier.fillMaxWidth()
@@ -541,7 +562,9 @@ internal fun PrecipitationTimelinePanel(
         if (slots.size % 2 == 1) {
           Spacer(modifier = Modifier.weight(1f))
         }
+        }
       }
     }
   }
+}
 }
