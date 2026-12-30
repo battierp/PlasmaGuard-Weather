@@ -297,7 +297,12 @@ internal fun PrecipitationTimelinePanel(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
       ) {
         AutoShrinkSingleLineText(
-          text = HourlyCubeFace.RAINFALL_12H.title,
+          text =
+            HourlyCubeFace.RAINFALL_12H.headerTitle(
+              tempUnit = snapshot.tempUnit,
+              windUnitLabel = snapshot.windUnitLabel,
+              precipitationUnit = precipitationUnit,
+            ),
           style =
             MaterialTheme.typography.labelSmall.copy(
               fontSize = if (cardCompact) 15.sp else 18.sp,

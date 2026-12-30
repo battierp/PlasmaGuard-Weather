@@ -5,7 +5,9 @@ import com.example.data.local.UserSettings
 import com.example.data.local.upsertSavedLocationList
 import com.example.data.model.DriftIntensity
 import com.example.data.model.DriftMotionMode
+import com.example.data.model.PrecipitationUnit
 import com.example.data.model.SavedLocation
+import com.example.data.model.TemperatureUnit
 import com.example.data.model.TextColorOption
 import com.example.data.model.WeatherCondition
 import com.example.data.model.WindSpeedUnit
@@ -20,6 +22,8 @@ import com.example.data.repository.deriveMeteorologicalAdvisories
 import com.example.ui.components.HourlyCubeFace
 import com.example.ui.components.computeClockwiseEdgeIndex
 import com.example.ui.components.computeClockwisePerimeterOffset
+import com.example.ui.components.formatFeelsLikeSubLabel
+import com.example.ui.components.headerTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -229,6 +233,42 @@ class ExampleUnitTest {
       ),
       HourlyCubeFace.entries.map { it.title },
     )
+    assertEquals(
+      listOf(
+        "24-HOUR FORECAST (°F)",
+        "12-HOUR RAINFALL (in)",
+        "12-HOUR RAIN CHANCE",
+        "12-HOUR WIND SPEED (mph)",
+        "12-HOUR FEELS LIKE (°F)",
+        "12-HOUR HUMIDITY & DEW",
+        "12-HOUR UV INDEX",
+        "12-HOUR AIR QUALITY",
+      ),
+      HourlyCubeFace.entries.map {
+        it.headerTitle(TemperatureUnit.FAHRENHEIT, "mph", PrecipitationUnit.INCHES)
+      },
+    )
+    assertEquals(
+      listOf(
+        "24-HOUR FORECAST (°C)",
+        "12-HOUR RAINFALL (mm)",
+        "12-HOUR RAIN CHANCE",
+        "12-HOUR WIND SPEED (kph)",
+        "12-HOUR FEELS LIKE (°C)",
+        "12-HOUR HUMIDITY & DEW",
+        "12-HOUR UV INDEX",
+        "12-HOUR AIR QUALITY",
+      ),
+      HourlyCubeFace.entries.map {
+        it.headerTitle(TemperatureUnit.CELSIUS, "kph", PrecipitationUnit.MILLIMETERS)
+      },
+    )
+    assertEquals("Warmer +7°", formatFeelsLikeSubLabel(77, 7))
+    assertEquals("Colder -5°", formatFeelsLikeSubLabel(65, -5))
+    assertEquals("Same +2°", formatFeelsLikeSubLabel(72, 2))
+    assertEquals("Same -3°", formatFeelsLikeSubLabel(67, -3))
+    assertEquals("Same", formatFeelsLikeSubLabel(70, 0))
+    assertEquals("--", formatFeelsLikeSubLabel(null, 0))
     assertEquals("SW", degreesToCompass(225))
     assertEquals("Chance", precipCategoryLabel(30))
     assertEquals("Poor", aqiCategoryLabel(165))

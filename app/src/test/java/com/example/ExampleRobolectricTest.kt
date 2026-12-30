@@ -894,7 +894,7 @@ class ExampleRobolectricTest {
               precipProbability = 20, // maps to "Slight"
               windSpeed = 12,
               windGusts = 24,
-              windDirectionDeg = 225, // maps to "mph SW"
+              windDirectionDeg = 225, // maps to "SW"
               usAqi = 32,
             )
           },
@@ -987,15 +987,15 @@ class ExampleRobolectricTest {
       )
     }
 
-    // Standard 540dp TV height: Rain Chance ("Slight") and Wind ("mph SW")
+    // Standard 540dp TV height: Rain Chance ("Slight") and Wind ("SW")
     verifySubLabelUnclipped("Slight")
     settingsState.value =
       settingsState.value.copy(showBottomBarRainChance = false, showBottomBarWind = true)
-    verifySubLabelUnclipped("mph SW")
+    verifySubLabelUnclipped("SW")
 
-    // Short 440dp TV height: Wind ("mph SW") and Rain Chance ("Slight")
+    // Short 440dp TV height: Wind ("SW") and Rain Chance ("Slight")
     viewportHeightState.value = 440.dp
-    verifySubLabelUnclipped("mph SW")
+    verifySubLabelUnclipped("SW")
     settingsState.value =
       settingsState.value.copy(showBottomBarRainChance = true, showBottomBarWind = false)
     verifySubLabelUnclipped("Slight")
@@ -1900,7 +1900,7 @@ class ExampleRobolectricTest {
     panelState.value = listOf(HourlyCubeFace.FEELS_LIKE_12H)
     composeTestRule.waitForIdle()
     composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("78°"))[0].assertExists()
-    composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Warm"))[0].assertExists()
+    composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Warmer +8°"))[0].assertExists()
 
     panelState.value = listOf(HourlyCubeFace.HUMIDITY_DEW_12H)
     composeTestRule.waitForIdle()

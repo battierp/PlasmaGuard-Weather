@@ -64,6 +64,7 @@ import androidx.compose.ui.zIndex
 import com.example.data.model.HourlyMetricSlot
 import com.example.data.model.HourlySlot
 import com.example.data.model.PrecipitationUnit
+import com.example.data.model.TemperatureUnit
 import com.example.data.model.WeatherSnapshot
 import com.example.data.model.aqiCategoryLabel
 import com.example.data.model.degreesToCompass
@@ -97,6 +98,33 @@ enum class HourlyCubeFace(val title: String) {
   HUMIDITY_DEW_12H("12-HOUR HUMIDITY & DEW"),
   UV_INDEX_12H("12-HOUR UV INDEX"),
   AIR_QUALITY_12H("12-HOUR AIR QUALITY"),
+}
+
+fun HourlyCubeFace.headerTitle(
+  tempUnit: TemperatureUnit,
+  windUnitLabel: String,
+  precipitationUnit: PrecipitationUnit,
+): String =
+  when (this) {
+    HourlyCubeFace.FORECAST_24H -> "$title (${tempUnit.symbol})"
+    HourlyCubeFace.RAINFALL_12H -> "$title (${precipitationUnit.symbol})"
+    HourlyCubeFace.RAIN_CHANCE_12H -> title
+    HourlyCubeFace.WIND_12H -> "$title ($windUnitLabel)"
+    HourlyCubeFace.FEELS_LIKE_12H -> "$title (${tempUnit.symbol})"
+    HourlyCubeFace.HUMIDITY_DEW_12H -> title
+    HourlyCubeFace.UV_INDEX_12H -> title
+    HourlyCubeFace.AIR_QUALITY_12H -> title
+  }
+
+fun formatFeelsLikeSubLabel(feelsLikeTemp: Int?, delta: Int): String {
+  if (feelsLikeTemp == null) return "--"
+  return when {
+    delta >= 5 -> "Warmer +$delta°"
+    delta <= -5 -> "Colder $delta°"
+    delta > 0 -> "Same +$delta°"
+    delta < 0 -> "Same $delta°"
+    else -> "Same"
+  }
 }
 
 fun resolveEnabledBottomBarFaces(
@@ -559,13 +587,10 @@ private fun CubeFacePanelContent(
         HourlyCubeFace.FORECAST_24H ->
           forecastSlots.map { slot ->
             val timeLabel = formatHourlyTimeLabel(slot.hour24, slot.minute, use24Hour, slot.isNow)
-            val condLabel =
-              if (slot.precipProbability >= 20) "${slot.condition.shortLabel} ${slot.precipProbability}%"
-              else slot.condition.shortLabel
             CubeCardStrings(
               timeLabel = timeLabel,
               valueLabel = "${slot.temperature}°",
-              subLabel = condLabel,
+              subLabel = slot.condition.shortLabel,
               highlightTime = slot.isNow,
               highlightSub = slot.precipProbability >= 30,
             )
@@ -591,7 +616,7 @@ private fun CubeFacePanelContent(
             CubeCardStrings(
               timeLabel = timeLabel,
               valueLabel = "${slot.windSpeed}",
-              subLabel = "${snapshot.windUnitLabel} ${degreesToCompass(slot.windDirectionDeg)}",
+              subLabel = degreesToCompass(slot.windDirectionDeg),
               highlightTime = false,
               highlightSub = slot.windSpeed >= 20,
             )
@@ -601,13 +626,7 @@ private fun CubeFacePanelContent(
           metricSlots.mapIndexed { idx, slot ->
             val timeLabel = formatHourlyTimeLabel(slot.hour24, slot.minute, use24Hour)
             val delta = feelsLikeDeltas.getOrElse(idx) { 0 }
-            val sub =
-              when {
-                slot.feelsLikeTemp == null -> "--"
-                delta >= 5 -> "Warm"
-                delta <= -5 -> "Chill"
-                else -> "Feels"
-              }
+            val sub = formatFeelsLikeSubLabel(slot.feelsLikeTemp, delta)
             CubeCardStrings(
               timeLabel = timeLabel,
               valueLabel = slot.feelsLikeTemp?.let { "$it°" } ?: "--",
@@ -709,7 +728,7 @@ private fun CubeFacePanelContent(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
       ) {
         AutoShrinkSingleLineText(
-          text = face.title,
+          text = face.headerTitle(snapshot.tempUnit, snapshot.windUnitLabel, precipitationUnit),
           style =
             MaterialTheme.typography.labelSmall.copy(
               fontSize = if (cardCompact) 15.sp else 18.sp,
