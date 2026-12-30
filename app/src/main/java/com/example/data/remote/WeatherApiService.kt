@@ -11,6 +11,7 @@ import com.example.data.model.NwsPointsResponseDto
 import com.example.data.model.NwsStationsResponseDto
 import com.example.data.model.OpenMeteoAirQualityResponse
 import com.example.data.model.OpenMeteoForecastResponse
+import com.example.data.model.PhotonResponseDto
 import com.squareup.moshi.Moshi
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -116,6 +117,22 @@ interface NominatimApi {
     @Query("addressdetails") addressDetails: Int = 1,
     @Query("limit") limit: Int = 6,
   ): List<NominatimResultDto>
+}
+
+interface PhotonApi {
+  @Headers(
+    "Accept: application/json",
+    "User-Agent: PlasmaGuardWeather/1.0 (Android TV Weather Screensaver)",
+  )
+  @GET("api/")
+  suspend fun searchAutocomplete(
+    @Query("q") query: String,
+    @Query("lat") latitude: Double? = null,
+    @Query("lon") longitude: Double? = null,
+    @Query("location_bias_scale") locationBiasScale: Double? = null,
+    @Query("lang") lang: String = "en",
+    @Query("limit") limit: Int = 6,
+  ): PhotonResponseDto
 }
 
 interface GitHubReleasesApi {
@@ -225,6 +242,15 @@ object NetworkModule {
       .addConverterFactory(MoshiConverterFactory.create(moshi))
       .build()
       .create(NominatimApi::class.java)
+  }
+
+  val photonApi: PhotonApi by lazy {
+    Retrofit.Builder()
+      .baseUrl("https://photon.komoot.io/")
+      .client(okHttpClient)
+      .addConverterFactory(MoshiConverterFactory.create(moshi))
+      .build()
+      .create(PhotonApi::class.java)
   }
 
   val gitHubReleasesApi: GitHubReleasesApi by lazy {

@@ -192,3 +192,35 @@ data class NominatimAddressDto(
   @Json(name = "country") val country: String? = null,
   @Json(name = "country_code") val countryCode: String? = null,
 )
+
+@JsonClass(generateAdapter = true)
+data class PhotonResponseDto(
+  @Json(name = "features") val features: List<PhotonFeatureDto>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class PhotonFeatureDto(
+  @Json(name = "geometry") val geometry: PhotonGeometryDto? = null,
+  @Json(name = "properties") val properties: PhotonPropertiesDto? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class PhotonGeometryDto(
+  @Json(name = "coordinates") val coordinates: List<Double>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class PhotonPropertiesDto(
+  @Json(name = "name") val name: String? = null,
+  @Json(name = "housenumber") val houseNumber: String? = null,
+  @Json(name = "street") val street: String? = null,
+  @Json(name = "district") val district: String? = null,
+  @Json(name = "locality") val locality: String? = null,
+  @Json(name = "city") val city: String? = null,
+  @Json(name = "county") val county: String? = null,
+  @Json(name = "state") val state: String? = null,
+  @Json(name = "postcode") val postcode: String? = null,
+  @Json(name = "country") val country: String? = null,
+  @Json(name = "countrycode") val countryCode: String? = null,
+  @Json(name = "type") val type: String? = null,
+)

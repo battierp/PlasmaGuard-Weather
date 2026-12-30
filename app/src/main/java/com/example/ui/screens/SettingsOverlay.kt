@@ -927,7 +927,7 @@ private fun LocationsSectionCard(
         Spacer(modifier = Modifier.width(8.dp))
       }
       Text(
-        text = "Address search © OpenStreetMap",
+        text = "Search © OpenStreetMap / Photon",
         style = MaterialTheme.typography.labelSmall,
         color = SettingsHelperColor.copy(alpha = 0.72f),
         maxLines = 1,

@@ -816,50 +816,75 @@ class WeatherRepository(
       }.getOrNull()
     }
 
-  suspend fun searchCitiesHybrid(query: String): Result<CitySearchResponse> =
+  suspend fun searchCitiesHybrid(
+    query: String,
+    biasLatitude: Double? = null,
+    biasLongitude: Double? = null,
+    allowNominatimFallback: Boolean = false,
+  ): Result<CitySearchResponse> =
     withContext(Dispatchers.IO) {
       runCatching {
         val trimmed = com.example.data.model.normalizeCityAutocompleteQuery(query)
           ?: return@runCatching CitySearchResponse(emptyList())
-        val cacheKey = trimmed.lowercase(Locale.US)
+        val biasKey =
+          if (biasLatitude != null && biasLongitude != null) {
+            "${(biasLatitude * 10.0).roundToLong()},${(biasLongitude * 10.0).roundToLong()}"
+          } else {
+            "global"
+          }
+        val cacheKey = "${trimmed.lowercase(Locale.US)}|$biasKey|nom=$allowNominatimFallback"
         searchCache[cacheKey]?.let { return@runCatching it }
 
-        // 1. Try OpenStreetMap Nominatim (submit-only, strictly paced at >= 1.1s between calls).
-        val addressResults =
+        // 1. Primary: Photon (Komoot/OSM) type-ahead autocomplete biased toward active/IP coordinates.
+        val photonResults =
           runCatching {
-            nominatimMutex.withLock {
-              val waitMs = NOMINATIM_MIN_INTERVAL_MS - (System.currentTimeMillis() - lastNominatimCallMs)
-              if (waitMs > 0L) delay(waitMs)
-              lastNominatimCallMs = System.currentTimeMillis()
-            }
-            NetworkModule.nominatimApi
-              .searchAddress(trimmed)
-              .mapNotNull { formatNominatimResult(it) }
+            val useBias = biasLatitude != null && biasLongitude != null
+            NetworkModule.photonApi
+              .searchAutocomplete(
+                query = trimmed,
+                latitude = if (useBias) biasLatitude else null,
+                longitude = if (useBias) biasLongitude else null,
+                locationBiasScale = if (useBias) 0.35 else null,
+              )
+              .features
+              .orEmpty()
+              .mapNotNull { formatPhotonResult(it) }
               .distinctBy { "${it.displayName}|${it.addressLine.orEmpty()}" }
+              .take(6)
           }.getOrDefault(emptyList())
 
         val finalResponse =
-          if (addressResults.isNotEmpty()) {
-            CitySearchResponse(results = addressResults, usedCityFallback = false)
-          } else {
-            // 2. Fallback to Open-Meteo city/zip geocoding when address lookup yields no matches.
-            val cityResponse = NetworkModule.geocodingApi.searchCity(trimmed)
-            val cityResults =
-              cityResponse.results.orEmpty().mapNotNull { item ->
-                val name = item.name ?: return@mapNotNull null
-                val lat = item.latitude ?: return@mapNotNull null
-                val lon = item.longitude ?: return@mapNotNull null
-                CitySearchResult(
-                  name = name,
-                  admin1 = item.admin1,
-                  country = item.country,
-                  latitude = lat,
-                  longitude = lon,
-                  addressLine = null,
-                  isAddressMatch = false,
-                )
-              }.distinctBy { it.displayName }
-            CitySearchResponse(results = cityResults, usedCityFallback = cityResults.isNotEmpty())
+          when {
+            photonResults.isNotEmpty() ->
+              CitySearchResponse(results = photonResults, usedCityFallback = false)
+
+            allowNominatimFallback -> {
+              // 2. Submit-only fallback: Nominatim (strictly paced >= 1.1s between calls).
+              val nomResults =
+                runCatching {
+                  nominatimMutex.withLock {
+                    val waitMs = NOMINATIM_MIN_INTERVAL_MS - (System.currentTimeMillis() - lastNominatimCallMs)
+                    if (waitMs > 0L) delay(waitMs)
+                    lastNominatimCallMs = System.currentTimeMillis()
+                  }
+                  NetworkModule.nominatimApi
+                    .searchAddress(trimmed)
+                    .mapNotNull { formatNominatimResult(it) }
+                    .distinctBy { "${it.displayName}|${it.addressLine.orEmpty()}" }
+                    .take(6)
+                }.getOrDefault(emptyList())
+
+              if (nomResults.isNotEmpty()) {
+                CitySearchResponse(results = nomResults, usedCityFallback = false)
+              } else {
+                searchOpenMeteoCityFallback(trimmed)
+              }
+            }
+
+            else -> {
+              // 3. Fallback: Open-Meteo city/zip geocoding when Photon is empty or unavailable.
+              searchOpenMeteoCityFallback(trimmed)
+            }
           }
 
         if (finalResponse.results.isNotEmpty()) {
@@ -868,6 +893,26 @@ class WeatherRepository(
         finalResponse
       }
     }
+
+  private suspend fun searchOpenMeteoCityFallback(trimmed: String): CitySearchResponse {
+    val cityResponse = NetworkModule.geocodingApi.searchCity(trimmed)
+    val cityResults =
+      cityResponse.results.orEmpty().mapNotNull { item ->
+        val name = item.name ?: return@mapNotNull null
+        val lat = item.latitude ?: return@mapNotNull null
+        val lon = item.longitude ?: return@mapNotNull null
+        CitySearchResult(
+          name = name,
+          admin1 = item.admin1,
+          country = item.country,
+          latitude = lat,
+          longitude = lon,
+          addressLine = null,
+          isAddressMatch = false,
+        )
+      }.distinctBy { it.displayName }
+    return CitySearchResponse(results = cityResults, usedCityFallback = cityResults.isNotEmpty())
+  }
 
   suspend fun loadCached(): WeatherSnapshot? = prefsRepo.loadCachedWeather()
 

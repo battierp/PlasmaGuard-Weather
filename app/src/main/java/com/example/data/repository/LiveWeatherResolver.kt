@@ -3,6 +3,7 @@ package com.example.data.repository
 import com.example.data.model.CitySearchResult
 import com.example.data.model.NominatimResultDto
 import com.example.data.model.NwsPresentWeatherDto
+import com.example.data.model.PhotonFeatureDto
 import com.example.data.model.WeatherCondition
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -265,6 +266,68 @@ fun formatNominatimResult(item: NominatimResultDto): CitySearchResult? {
         .joinToString(", ")
     } else {
       null
+    }
+
+  return CitySearchResult(
+    name = city,
+    admin1 = admin1,
+    country = country,
+    latitude = lat,
+    longitude = lon,
+    addressLine = compactAddress,
+    isAddressMatch = compactAddress != null,
+  )
+}
+
+fun formatPhotonResult(feature: PhotonFeatureDto): CitySearchResult? {
+  val coords = feature.geometry?.coordinates ?: return null
+  if (coords.size < 2) return null
+  // GeoJSON coordinate order is [longitude, latitude]
+  val lon = coords[0]
+  val lat = coords[1]
+  val props = feature.properties ?: return null
+
+  val placeType = props.type?.trim()?.lowercase(Locale.US)
+  val isPlaceEntry =
+    placeType in setOf("city", "town", "village", "district", "locality", "borough", "suburb", "hamlet", "county")
+  val isStreetOrHouse = placeType in setOf("street", "house")
+
+  val rawName = props.name?.trim()?.takeIf { it.isNotEmpty() }
+  val houseNumber = props.houseNumber?.trim()?.takeIf { it.isNotEmpty() }
+  val rawStreet = props.street?.trim()?.takeIf { it.isNotEmpty() }
+  val countyClean = props.county?.trim()?.substringBefore(" County")?.trim()?.takeIf { it.isNotEmpty() }
+
+  val streetLine =
+    when {
+      rawStreet != null -> listOfNotNull(houseNumber, rawStreet).joinToString(" ").trim()
+      isStreetOrHouse && rawName != null -> listOfNotNull(houseNumber, rawName).joinToString(" ").trim()
+      else -> null
+    }?.takeIf { it.isNotEmpty() }
+
+  // Prefer unincorporated community/district/locality (e.g. "Castaic") over county ("Los Angeles").
+  val city =
+    if (isPlaceEntry) {
+      listOfNotNull(rawName, props.city, props.district, props.locality, countyClean)
+    } else {
+      listOfNotNull(props.city, props.district, props.locality, countyClean, rawName)
+    }.firstOrNull { it.isNotBlank() }?.trim() ?: return null
+
+  val admin1 = props.state?.trim()?.takeIf { it.isNotEmpty() }
+  val country = props.country?.trim()?.takeIf { it.isNotEmpty() }
+  val postcode = props.postcode?.trim()?.takeIf { it.isNotEmpty() }
+
+  val compactAddress =
+    when {
+      streetLine != null -> {
+        val stateZip = listOfNotNull(admin1, postcode).joinToString(" ").takeIf { it.isNotBlank() }
+        listOfNotNull(streetLine, city.takeIf { !it.equals(streetLine, ignoreCase = true) }, stateZip)
+          .joinToString(", ")
+      }
+      !isPlaceEntry && rawName != null && !rawName.equals(city, ignoreCase = true) -> {
+        val stateZip = listOfNotNull(admin1, postcode).joinToString(" ").takeIf { it.isNotBlank() }
+        listOfNotNull(rawName, city, stateZip).joinToString(", ")
+      }
+      else -> null
     }
 
   return CitySearchResult(

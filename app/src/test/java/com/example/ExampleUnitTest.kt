@@ -1085,6 +1085,65 @@ class ExampleUnitTest {
   }
 
   @Test
+  fun `formatPhotonResult parses GeoJSON coords prefers community over county and handles invalid items`() {
+    // Street address with house number + unincorporated community in district/locality over Los Angeles County
+    val streetFeature =
+      com.example.data.model.PhotonFeatureDto(
+        geometry = com.example.data.model.PhotonGeometryDto(coordinates = listOf(-118.6229, 34.4889)),
+        properties =
+          com.example.data.model.PhotonPropertiesDto(
+            name = "Corsica Place",
+            houseNumber = "28300",
+            street = "Corsica Place",
+            district = "Castaic",
+            county = "Los Angeles County",
+            state = "California",
+            postcode = "91384",
+            country = "United States",
+            type = "house",
+          ),
+      )
+    val streetParsed = com.example.data.repository.formatPhotonResult(streetFeature)
+    assertEquals("Castaic", streetParsed?.name)
+    assertEquals("28300 Corsica Place, Castaic, California 91384", streetParsed?.addressLine)
+    assertEquals(true, streetParsed?.isAddressMatch)
+    assertEquals(34.4889, streetParsed!!.latitude, 0.0001)
+    assertEquals(-118.6229, streetParsed.longitude, 0.0001)
+
+    // Place entry (city) keeps addressLine null and isAddressMatch false
+    val cityFeature =
+      com.example.data.model.PhotonFeatureDto(
+        geometry = com.example.data.model.PhotonGeometryDto(coordinates = listOf(-118.5426, 34.3917)),
+        properties =
+          com.example.data.model.PhotonPropertiesDto(
+            name = "Santa Clarita",
+            county = "Los Angeles County",
+            state = "California",
+            country = "United States",
+            type = "city",
+          ),
+      )
+    val cityParsed = com.example.data.repository.formatPhotonResult(cityFeature)
+    assertEquals("Santa Clarita", cityParsed?.name)
+    assertEquals(null, cityParsed?.addressLine)
+    assertEquals(false, cityParsed?.isAddressMatch)
+
+    // Missing coordinates or properties returns null
+    val noCoords =
+      com.example.data.model.PhotonFeatureDto(
+        geometry = com.example.data.model.PhotonGeometryDto(coordinates = listOf(-118.5)),
+        properties = com.example.data.model.PhotonPropertiesDto(name = "Incomplete", type = "city"),
+      )
+    val noProps =
+      com.example.data.model.PhotonFeatureDto(
+        geometry = com.example.data.model.PhotonGeometryDto(coordinates = listOf(-118.5, 34.4)),
+        properties = null,
+      )
+    assertEquals(null, com.example.data.repository.formatPhotonResult(noCoords))
+    assertEquals(null, com.example.data.repository.formatPhotonResult(noProps))
+  }
+
+  @Test
   fun `iso timestamp parser and observation summary work reliably`() {
     val ts = com.example.data.repository.parseIsoTimestampEpochMs("2026-12-30T08:00:00+00:00")
     assertTrue(ts != null)

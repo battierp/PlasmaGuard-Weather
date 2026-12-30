@@ -270,7 +270,6 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
   }
 
   fun updateSearchQuery(query: String) {
-    // Submit-only search respects OpenStreetMap Nominatim's strict no-autocomplete policy.
     searchJob?.cancel()
     val normalized = normalizeCityAutocompleteQuery(query)
     if (normalized == null) {
@@ -285,7 +284,12 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
       }
       return
     }
-    _citySearchState.update { it.copy(query = query, isSearching = false, statusMessage = null) }
+    _citySearchState.update { it.copy(query = query, isSearching = true, statusMessage = null) }
+    searchJob =
+      viewModelScope.launch {
+        delay(350L)
+        executeCitySearch(query = normalized, allowNominatimFallback = false)
+      }
   }
 
   fun submitCitySearch() {
@@ -307,14 +311,23 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
     }
     searchJob =
       viewModelScope.launch {
-        executeCitySearch(query = normalized)
+        executeCitySearch(query = normalized, allowNominatimFallback = true)
       }
   }
 
-  private suspend fun executeCitySearch(query: String) {
+  private suspend fun executeCitySearch(
+    query: String,
+    allowNominatimFallback: Boolean,
+  ) {
+    val active = settings.value
     _citySearchState.update { it.copy(isSearching = true, statusMessage = null) }
     weatherRepo
-      .searchCitiesHybrid(query)
+      .searchCitiesHybrid(
+        query = query,
+        biasLatitude = active.latitude,
+        biasLongitude = active.longitude,
+        allowNominatimFallback = allowNominatimFallback,
+      )
       .onSuccess { response ->
         if (_citySearchState.value.query.trim() != query) return@onSuccess
         lastCompletedSearchQuery = query
@@ -326,7 +339,7 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
             statusMessage =
               when {
                 list.isEmpty() -> "No matching addresses or cities found"
-                response.usedCityFallback -> "Showing city/zip matches (no exact street address match)"
+                response.usedCityFallback -> "Showing city/zip matches"
                 else -> null
               },
           )

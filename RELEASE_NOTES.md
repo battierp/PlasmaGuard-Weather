@@ -1,6 +1,7 @@
 # PlasmaGuard Weather Release Notes
 
 ## Latest Updates
+- Restored live **type-ahead autocomplete** for both street addresses and cities powered by **Photon** (debounced 350 ms) and biased toward your current/IP-detected area so nearby streets and communities appear first, with Open-Meteo city/ZIP backup and submit-only Nominatim fallback; also improved unincorporated community naming so matches like **Castaic** show instead of **Los Angeles** county.
 - Expanded the rotating bottom forecast bar to **8 selectable panels** (**24h Temp**, **Rainfall / hr**, **Rain Chance**, **Wind** ON by default; **Feels Like**, **Humidity / Dew**, **UV Index**, and **Air Quality** OFF by default) in a clean **4×2 Settings grid** with the old Timeline / Cards sub-row removed, dynamic right-side indicator rail scaling, and selective Open-Meteo fetching so the 4 defaults stay within a single quota-weight hourly request.
 - Fixed tapping the location search bar with a mouse or touch in the emulator so it cleanly activates text entry and opens the keyboard (while keeping TV D-pad OK navigation intact).
 - Upgraded live "now" weather accuracy with free, no-key **NOAA/NWS ground-station observations** (catching drizzle, light rain, snow, mist, and storms with cached station IDs and freshness/distance checks) plus **Open-Meteo precipitation cross-checks** everywhere else, and added a lightweight **5-minute refresh** for the active location's current weather while keeping hourly and 7-day forecasts on 20-minute / hourly schedules.
