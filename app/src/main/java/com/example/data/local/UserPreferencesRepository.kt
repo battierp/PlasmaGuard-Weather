@@ -9,9 +9,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AlertTickerSpeed
+import com.example.data.model.CachedNwsStation
 import com.example.data.model.DriftIntensity
 import com.example.data.model.DriftMotionMode
 import com.example.data.model.PersistedCityWeatherEntry
+import com.example.data.model.PrecipitationUnit
 import com.example.data.model.SavedLocation
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.TextColorOption
@@ -34,15 +36,20 @@ data class UserSettings(
   val hasExplicitLocation: Boolean = false,
   val temperatureUnit: TemperatureUnit = TemperatureUnit.FAHRENHEIT,
   val windSpeedUnit: WindSpeedUnit = WindSpeedUnit.MPH,
+  val precipitationUnit: PrecipitationUnit = PrecipitationUnit.INCHES,
   val use24HourClock: Boolean = false,
   val driftIntensity: DriftIntensity = DriftIntensity.SLOWEST,
   val driftMotionMode: DriftMotionMode = DriftMotionMode.CLOCKWISE,
   val textColorOption: TextColorOption = TextColorOption.WHITE,
   val show7DayForecast: Boolean = true,
   val showBottomBarTemp24h: Boolean = true,
+  val showBottomBarRainfall: Boolean = true,
+  val showBottomBarRainChance: Boolean = true,
   val showBottomBarWind: Boolean = true,
-  val showBottomBarAirQuality: Boolean = true,
-  val showBottomBarPrecipitation: Boolean = true,
+  val showBottomBarFeelsLike: Boolean = false,
+  val showBottomBarHumidityDew: Boolean = false,
+  val showBottomBarUvIndex: Boolean = false,
+  val showBottomBarAirQuality: Boolean = false,
   val showSevereWeatherAlerts: Boolean = true,
   val alertTickerSpeed: AlertTickerSpeed = AlertTickerSpeed.NORMAL,
   val savedLocations: List<SavedLocation> = emptyList(),
@@ -51,9 +58,13 @@ data class UserSettings(
   val showBottomBar: Boolean
     get() =
       showBottomBarTemp24h ||
+        showBottomBarRainfall ||
+        showBottomBarRainChance ||
         showBottomBarWind ||
-        showBottomBarAirQuality ||
-        showBottomBarPrecipitation
+        showBottomBarFeelsLike ||
+        showBottomBarHumidityDew ||
+        showBottomBarUvIndex ||
+        showBottomBarAirQuality
 }
 
 class UserPreferencesRepository(
@@ -67,6 +78,7 @@ class UserPreferencesRepository(
     val HAS_EXPLICIT_LOCATION = booleanPreferencesKey("has_explicit_location")
     val USE_CELSIUS = booleanPreferencesKey("use_celsius")
     val WIND_SPEED_UNIT = stringPreferencesKey("wind_speed_unit")
+    val PRECIPITATION_UNIT = stringPreferencesKey("precipitation_unit")
     val USE_24H_CLOCK = booleanPreferencesKey("use_24h_clock")
     val DRIFT_INTENSITY = stringPreferencesKey("drift_intensity")
     val DRIFT_MOTION_MODE = stringPreferencesKey("drift_motion_mode")
@@ -74,8 +86,13 @@ class UserPreferencesRepository(
     val SHOW_7_DAY_FORECAST = booleanPreferencesKey("show_7_day_forecast")
     val SHOW_24_HOUR_FORECAST = booleanPreferencesKey("show_24_hour_forecast")
     val SHOW_BOTTOM_BAR_TEMP_24H = booleanPreferencesKey("show_bottom_bar_temp_24h")
+    val SHOW_BOTTOM_BAR_RAINFALL = booleanPreferencesKey("show_bottom_bar_rainfall")
+    val SHOW_BOTTOM_BAR_RAIN_CHANCE = booleanPreferencesKey("show_bottom_bar_rain_chance")
     val SHOW_BOTTOM_BAR_WIND = booleanPreferencesKey("show_bottom_bar_wind")
-    val SHOW_BOTTOM_BAR_AIR_QUALITY = booleanPreferencesKey("show_bottom_bar_air_quality")
+    val SHOW_BOTTOM_BAR_FEELS_LIKE = booleanPreferencesKey("show_bottom_bar_feels_like")
+    val SHOW_BOTTOM_BAR_HUMIDITY_DEW = booleanPreferencesKey("show_bottom_bar_humidity_dew")
+    val SHOW_BOTTOM_BAR_UV_INDEX = booleanPreferencesKey("show_bottom_bar_uv_index")
+    val SHOW_BOTTOM_BAR_AIR_QUALITY = booleanPreferencesKey("show_bottom_bar_air_quality_v2")
     val SHOW_BOTTOM_BAR_PRECIPITATION = booleanPreferencesKey("show_bottom_bar_precipitation")
     val SHOW_SEVERE_WEATHER_ALERTS = booleanPreferencesKey("show_severe_weather_alerts")
     val ALERT_TICKER_SPEED = stringPreferencesKey("alert_ticker_speed")
@@ -83,6 +100,7 @@ class UserPreferencesRepository(
     val AUTO_ROTATE_LOCATIONS = booleanPreferencesKey("auto_rotate_locations")
     val CACHED_WEATHER_JSON = stringPreferencesKey("cached_weather_v6_json")
     val CACHED_CITY_WEATHER_MAP_JSON = stringPreferencesKey("cached_city_weather_v1_json")
+    val CACHED_NWS_STATIONS_JSON = stringPreferencesKey("cached_nws_stations_v1_json")
   }
 
   private val snapshotAdapter by lazy { moshi.adapter(WeatherSnapshot::class.java) }
@@ -93,6 +111,10 @@ class UserPreferencesRepository(
   private val persistedCityCacheAdapter by lazy {
     val listType = Types.newParameterizedType(List::class.java, PersistedCityWeatherEntry::class.java)
     moshi.adapter<List<PersistedCityWeatherEntry>>(listType)
+  }
+  private val cachedNwsStationsAdapter by lazy {
+    val listType = Types.newParameterizedType(List::class.java, CachedNwsStation::class.java)
+    moshi.adapter<List<CachedNwsStation>>(listType)
   }
 
   val settingsFlow: Flow<UserSettings> =
@@ -121,6 +143,10 @@ class UserPreferencesRepository(
           prefs[Keys.WIND_SPEED_UNIT]?.let { name ->
             WindSpeedUnit.entries.firstOrNull { it.name == name }
           } ?: WindSpeedUnit.MPH,
+        precipitationUnit =
+          prefs[Keys.PRECIPITATION_UNIT]?.let { name ->
+            PrecipitationUnit.entries.firstOrNull { it.name == name }
+          } ?: if (prefs[Keys.USE_CELSIUS] == true) PrecipitationUnit.MILLIMETERS else PrecipitationUnit.INCHES,
         use24HourClock = prefs[Keys.USE_24H_CLOCK] ?: false,
         driftIntensity =
           prefs[Keys.DRIFT_INTENSITY]?.let { name ->
@@ -136,9 +162,13 @@ class UserPreferencesRepository(
           } ?: TextColorOption.WHITE,
         show7DayForecast = prefs[Keys.SHOW_7_DAY_FORECAST] ?: true,
         showBottomBarTemp24h = prefs[Keys.SHOW_BOTTOM_BAR_TEMP_24H] ?: legacyShow24Hour,
+        showBottomBarRainfall = prefs[Keys.SHOW_BOTTOM_BAR_RAINFALL] ?: (prefs[Keys.SHOW_BOTTOM_BAR_PRECIPITATION] ?: legacyShow24Hour),
+        showBottomBarRainChance = prefs[Keys.SHOW_BOTTOM_BAR_RAIN_CHANCE] ?: (prefs[Keys.SHOW_BOTTOM_BAR_PRECIPITATION] ?: legacyShow24Hour),
         showBottomBarWind = prefs[Keys.SHOW_BOTTOM_BAR_WIND] ?: legacyShow24Hour,
-        showBottomBarAirQuality = prefs[Keys.SHOW_BOTTOM_BAR_AIR_QUALITY] ?: legacyShow24Hour,
-        showBottomBarPrecipitation = prefs[Keys.SHOW_BOTTOM_BAR_PRECIPITATION] ?: legacyShow24Hour,
+        showBottomBarFeelsLike = prefs[Keys.SHOW_BOTTOM_BAR_FEELS_LIKE] ?: false,
+        showBottomBarHumidityDew = prefs[Keys.SHOW_BOTTOM_BAR_HUMIDITY_DEW] ?: false,
+        showBottomBarUvIndex = prefs[Keys.SHOW_BOTTOM_BAR_UV_INDEX] ?: false,
+        showBottomBarAirQuality = prefs[Keys.SHOW_BOTTOM_BAR_AIR_QUALITY] ?: false,
         showSevereWeatherAlerts = prefs[Keys.SHOW_SEVERE_WEATHER_ALERTS] ?: true,
         alertTickerSpeed =
           prefs[Keys.ALERT_TICKER_SPEED]?.let { name ->
@@ -155,9 +185,11 @@ class UserPreferencesRepository(
     longitude: Double,
     admin1: String? = null,
     country: String? = null,
+    addressLine: String? = null,
     explicit: Boolean = true,
   ) {
     val cleanName = cityName.substringBefore(",").trim()
+    val cleanAddress = addressLine?.trim()?.takeIf { it.isNotEmpty() }
     context.dataStore.edit { prefs ->
       val previousLat = prefs[Keys.LATITUDE] ?: 37.3861
       val previousLon = prefs[Keys.LONGITUDE] ?: -122.0839
@@ -169,6 +201,7 @@ class UserPreferencesRepository(
           country = country,
           latitude = latitude,
           longitude = longitude,
+          addressLine = cleanAddress,
         )
       val updatedList =
         upsertSavedLocationList(
@@ -228,6 +261,12 @@ class UserPreferencesRepository(
     }
   }
 
+  suspend fun setPrecipitationUnit(unit: PrecipitationUnit) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.PRECIPITATION_UNIT] = unit.name
+    }
+  }
+
   suspend fun setUse24HourClock(use24Hour: Boolean) {
     context.dataStore.edit { prefs ->
       prefs[Keys.USE_24H_CLOCK] = use24Hour
@@ -264,21 +303,45 @@ class UserPreferencesRepository(
     }
   }
 
+  suspend fun setShowBottomBarRainfall(show: Boolean) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.SHOW_BOTTOM_BAR_RAINFALL] = show
+    }
+  }
+
+  suspend fun setShowBottomBarRainChance(show: Boolean) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.SHOW_BOTTOM_BAR_RAIN_CHANCE] = show
+    }
+  }
+
   suspend fun setShowBottomBarWind(show: Boolean) {
     context.dataStore.edit { prefs ->
       prefs[Keys.SHOW_BOTTOM_BAR_WIND] = show
     }
   }
 
-  suspend fun setShowBottomBarAirQuality(show: Boolean) {
+  suspend fun setShowBottomBarFeelsLike(show: Boolean) {
     context.dataStore.edit { prefs ->
-      prefs[Keys.SHOW_BOTTOM_BAR_AIR_QUALITY] = show
+      prefs[Keys.SHOW_BOTTOM_BAR_FEELS_LIKE] = show
     }
   }
 
-  suspend fun setShowBottomBarPrecipitation(show: Boolean) {
+  suspend fun setShowBottomBarHumidityDew(show: Boolean) {
     context.dataStore.edit { prefs ->
-      prefs[Keys.SHOW_BOTTOM_BAR_PRECIPITATION] = show
+      prefs[Keys.SHOW_BOTTOM_BAR_HUMIDITY_DEW] = show
+    }
+  }
+
+  suspend fun setShowBottomBarUvIndex(show: Boolean) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.SHOW_BOTTOM_BAR_UV_INDEX] = show
+    }
+  }
+
+  suspend fun setShowBottomBarAirQuality(show: Boolean) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.SHOW_BOTTOM_BAR_AIR_QUALITY] = show
     }
   }
 
@@ -322,6 +385,18 @@ class UserPreferencesRepository(
   suspend fun loadCachedCityMap(): List<PersistedCityWeatherEntry> {
     val json = context.dataStore.data.first()[Keys.CACHED_CITY_WEATHER_MAP_JSON] ?: return emptyList()
     return runCatching { persistedCityCacheAdapter.fromJson(json).orEmpty() }.getOrDefault(emptyList())
+  }
+
+  suspend fun saveCachedNwsStations(stations: List<CachedNwsStation>) {
+    val json = cachedNwsStationsAdapter.toJson(stations)
+    context.dataStore.edit { prefs ->
+      prefs[Keys.CACHED_NWS_STATIONS_JSON] = json
+    }
+  }
+
+  suspend fun loadCachedNwsStations(): List<CachedNwsStation> {
+    val json = context.dataStore.data.first()[Keys.CACHED_NWS_STATIONS_JSON] ?: return emptyList()
+    return runCatching { cachedNwsStationsAdapter.fromJson(json).orEmpty() }.getOrDefault(emptyList())
   }
 
   private fun parseSavedLocations(json: String?): List<SavedLocation> {

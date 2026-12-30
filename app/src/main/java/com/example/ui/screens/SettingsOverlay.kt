@@ -93,6 +93,7 @@ import com.example.data.model.AlertTickerSpeed
 import com.example.data.model.CitySearchResult
 import com.example.data.model.DriftIntensity
 import com.example.data.model.DriftMotionMode
+import com.example.data.model.PrecipitationUnit
 import com.example.data.model.SavedLocation
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.TextColorOption
@@ -116,6 +117,7 @@ fun SettingsOverlay(
   settings: UserSettings,
   citySearchState: CitySearchUiState,
   activeAlerts: List<WeatherAlert>,
+  liveObsSummary: String? = null,
   accentColor: Color,
   onDismiss: () -> Unit,
   onQueryChange: (String) -> Unit,
@@ -126,12 +128,17 @@ fun SettingsOverlay(
   onToggleAutoRotateLocations: (Boolean) -> Unit,
   onSelectUnit: (TemperatureUnit) -> Unit,
   onSelectWindUnit: (WindSpeedUnit) -> Unit,
+  onSelectPrecipitationUnit: (PrecipitationUnit) -> Unit = {},
   onToggle24Hour: (Boolean) -> Unit,
   onToggle7DayForecast: (Boolean) -> Unit,
   onToggleBottomBarTemp24h: (Boolean) -> Unit,
+  onToggleBottomBarRainfall: (Boolean) -> Unit = {},
+  onToggleBottomBarRainChance: (Boolean) -> Unit = {},
   onToggleBottomBarWind: (Boolean) -> Unit,
+  onToggleBottomBarFeelsLike: (Boolean) -> Unit = {},
+  onToggleBottomBarHumidityDew: (Boolean) -> Unit = {},
+  onToggleBottomBarUvIndex: (Boolean) -> Unit = {},
   onToggleBottomBarAirQuality: (Boolean) -> Unit,
-  onToggleBottomBarPrecipitation: (Boolean) -> Unit,
   onToggleSevereAlerts: (Boolean) -> Unit,
   onSelectAlertTickerSpeed: (AlertTickerSpeed) -> Unit = {},
   onSelectDriftIntensity: (DriftIntensity) -> Unit,
@@ -339,6 +346,7 @@ fun SettingsOverlay(
             onSelectSavedLocation = onSelectSavedLocation,
             onRemoveSavedLocation = onRemoveSavedLocation,
             onToggleAutoRotateLocations = onToggleAutoRotateLocations,
+            liveObsSummary = liveObsSummary,
           )
         }
 
@@ -348,6 +356,7 @@ fun SettingsOverlay(
             accentColor = accentColor,
             onSelectUnit = onSelectUnit,
             onSelectWindUnit = onSelectWindUnit,
+            onSelectPrecipitationUnit = onSelectPrecipitationUnit,
             onToggle24Hour = onToggle24Hour,
           )
         }
@@ -361,8 +370,12 @@ fun SettingsOverlay(
             onToggleSevereAlerts = onToggleSevereAlerts,
             onSelectAlertTickerSpeed = onSelectAlertTickerSpeed,
             onToggleBottomBarTemp24h = onToggleBottomBarTemp24h,
-            onToggleBottomBarPrecipitation = onToggleBottomBarPrecipitation,
+            onToggleBottomBarRainfall = onToggleBottomBarRainfall,
+            onToggleBottomBarRainChance = onToggleBottomBarRainChance,
             onToggleBottomBarWind = onToggleBottomBarWind,
+            onToggleBottomBarFeelsLike = onToggleBottomBarFeelsLike,
+            onToggleBottomBarHumidityDew = onToggleBottomBarHumidityDew,
+            onToggleBottomBarUvIndex = onToggleBottomBarUvIndex,
             onToggleBottomBarAirQuality = onToggleBottomBarAirQuality,
           )
         }
@@ -618,6 +631,7 @@ private fun LocationsSectionCard(
   onSelectSavedLocation: (SavedLocation) -> Unit,
   onRemoveSavedLocation: (SavedLocation) -> Unit,
   onToggleAutoRotateLocations: (Boolean) -> Unit,
+  liveObsSummary: String? = null,
 ) {
   SettingsSectionCard {
     SectionHeader(
@@ -642,28 +656,6 @@ private fun LocationsSectionCard(
         modifier = Modifier.weight(1f).scale(searchScale).defaultMinSize(minHeight = 48.dp),
         contentAlignment = Alignment.CenterStart,
       ) {
-        Box(
-          modifier =
-            Modifier.matchParentSize()
-              .clip(RoundedCornerShape(12.dp))
-              .columnFocusable(
-                key = "city_search_box",
-                focusRequester = searchBoxFocusRequester,
-                enabled = !isSearchEditing,
-                attachFocusRequester = false,
-              )
-              .focusRequester(searchBoxFocusRequester)
-              .focusProperties { canFocus = !searchFieldFocused }
-              .onFocusChanged { onSearchBoxFocusChange(it.isFocused) }
-              .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-              ) {
-                if (!isSearchEditing) onStartEditing()
-              }
-              .then(if (isSearchEditing) Modifier else Modifier.testTag("city_search_input"))
-        )
-
         Surface(
           modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
           shape = RoundedCornerShape(12.dp),
@@ -711,8 +703,8 @@ private fun LocationsSectionCard(
                   if (citySearchState.query.isEmpty()) {
                     Text(
                       text =
-                        if (isSearchEditing) "Type city or zip code..."
-                        else "Search city or zip (OK to type)",
+                        if (isSearchEditing) "Type address, city, or zip..."
+                        else "Search address, city, or zip (tap or OK)",
                       style = MaterialTheme.typography.bodyMedium,
                       color = SettingsHelperColor,
                       maxLines = 1,
@@ -724,6 +716,32 @@ private fun LocationsSectionCard(
               },
             )
           }
+        }
+
+        // Overlay interceptor sits ABOVE Surface while !isSearchEditing so both mouse/touch taps
+        // in the emulator and TV D-pad OK reliably enter edit mode and open the soft keyboard.
+        if (!isSearchEditing) {
+          Box(
+            modifier =
+              Modifier.matchParentSize()
+                .clip(RoundedCornerShape(12.dp))
+                .columnFocusable(
+                  key = "city_search_box",
+                  focusRequester = searchBoxFocusRequester,
+                  enabled = true,
+                  attachFocusRequester = false,
+                )
+                .focusRequester(searchBoxFocusRequester)
+                .focusProperties { canFocus = !searchFieldFocused }
+                .onFocusChanged { onSearchBoxFocusChange(it.isFocused) }
+                .clickable(
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null,
+                ) {
+                  onStartEditing()
+                }
+                .testTag("city_search_input"),
+          )
         }
       }
 
@@ -760,7 +778,7 @@ private fun LocationsSectionCard(
         } else {
           Icon(
             imageVector = Icons.Rounded.Search,
-            contentDescription = "Search city or zip code",
+            contentDescription = "Search street address, city, or zip code",
           )
         }
       }
@@ -821,14 +839,27 @@ private fun LocationsSectionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Text(
-              text = city.displayName,
-              style = MaterialTheme.typography.bodyMedium,
-              color = SoftFrostText,
+            Column(
               modifier = Modifier.weight(1f),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
+              verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+              Text(
+                text = city.displayName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = SoftFrostText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              if (!city.addressLine.isNullOrBlank()) {
+                Text(
+                  text = city.addressLine,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = SettingsHelperColor,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Text(text = "Save", style = MaterialTheme.typography.labelLarge, color = accentColor)
           }
@@ -871,13 +902,37 @@ private fun LocationsSectionCard(
     Text(
       text =
         if (settings.savedLocations.size > 1) {
-          "D-pad Left / Right swaps your ${settings.savedLocations.size} saved cities • Up / Down steps the bottom bar."
+          "D-pad Left / Right swaps your ${settings.savedLocations.size} saved locations • Up / Down steps the bottom bar."
         } else {
-          "Save up to 5 locations above, then swap with D-pad Left / Right or enable Auto-Rotate."
+          "Save up to 5 locations above (address stays here; Hero shows city only)."
         },
       style = MaterialTheme.typography.labelSmall,
       color = SettingsHelperColor,
     )
+
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      if (!liveObsSummary.isNullOrBlank()) {
+        Text(
+          text = liveObsSummary,
+          style = MaterialTheme.typography.labelSmall,
+          color = accentColor.copy(alpha = 0.85f),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f).testTag("live_obs_source_text"),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+      }
+      Text(
+        text = "Address search © OpenStreetMap",
+        style = MaterialTheme.typography.labelSmall,
+        color = SettingsHelperColor.copy(alpha = 0.72f),
+        maxLines = 1,
+      )
+    }
   }
 }
 
@@ -887,6 +942,7 @@ private fun UnitsAndClockSectionCard(
   accentColor: Color,
   onSelectUnit: (TemperatureUnit) -> Unit,
   onSelectWindUnit: (WindSpeedUnit) -> Unit,
+  onSelectPrecipitationUnit: (PrecipitationUnit) -> Unit,
   onToggle24Hour: (Boolean) -> Unit,
 ) {
   SettingsSectionCard {
@@ -925,6 +981,24 @@ private fun UnitsAndClockSectionCard(
           onSelectWindUnit(next)
         },
       )
+    }
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      TvCyclerTile(
+        label = "Rain",
+        value = settings.precipitationUnit.label,
+        accentColor = accentColor,
+        modifier = Modifier.weight(1f),
+        testTag = "precip_unit_toggle_chip",
+        onClick = {
+          val next =
+            if (settings.precipitationUnit == PrecipitationUnit.INCHES) PrecipitationUnit.MILLIMETERS
+            else PrecipitationUnit.INCHES
+          onSelectPrecipitationUnit(next)
+        },
+      )
       TvCyclerTile(
         label = "Clock",
         value = if (settings.use24HourClock) "24-Hour" else "12-Hour",
@@ -946,16 +1020,24 @@ private fun DisplayPanelsSectionCard(
   onToggleSevereAlerts: (Boolean) -> Unit,
   onSelectAlertTickerSpeed: (AlertTickerSpeed) -> Unit,
   onToggleBottomBarTemp24h: (Boolean) -> Unit,
-  onToggleBottomBarPrecipitation: (Boolean) -> Unit,
+  onToggleBottomBarRainfall: (Boolean) -> Unit,
+  onToggleBottomBarRainChance: (Boolean) -> Unit,
   onToggleBottomBarWind: (Boolean) -> Unit,
+  onToggleBottomBarFeelsLike: (Boolean) -> Unit,
+  onToggleBottomBarHumidityDew: (Boolean) -> Unit,
+  onToggleBottomBarUvIndex: (Boolean) -> Unit,
   onToggleBottomBarAirQuality: (Boolean) -> Unit,
 ) {
   val enabledBottomBarCount =
     listOf(
       settings.showBottomBarTemp24h,
+      settings.showBottomBarRainfall,
+      settings.showBottomBarRainChance,
       settings.showBottomBarWind,
+      settings.showBottomBarFeelsLike,
+      settings.showBottomBarHumidityDew,
+      settings.showBottomBarUvIndex,
       settings.showBottomBarAirQuality,
-      settings.showBottomBarPrecipitation,
     ).count { it }
 
   SettingsSectionCard {
@@ -1053,9 +1135,10 @@ private fun DisplayPanelsSectionCard(
         title = "Bottom Bar",
         trailingText =
           if (enabledBottomBarCount == 0) "Hidden (all off)"
-          else "$enabledBottomBarCount / 4 enabled",
+          else "$enabledBottomBarCount / 8 enabled",
       )
 
+      // Row 1 (Default ON): 24h Temp | Rainfall / hr
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1066,32 +1149,90 @@ private fun DisplayPanelsSectionCard(
           accentColor = accentColor,
           modifier = Modifier.weight(1f),
           centerContent = true,
+          compactPadding = true,
           testTag = "toggle_bottom_bar_temp_24h_chip",
           onClick = { onToggleBottomBarTemp24h(!settings.showBottomBarTemp24h) },
         )
         TvSelectableChip(
-          label = if (settings.showBottomBarPrecipitation) "Precipitation: ON" else "Precipitation: OFF",
-          selected = settings.showBottomBarPrecipitation,
+          label = if (settings.showBottomBarRainfall) "Rainfall / hr: ON" else "Rainfall / hr: OFF",
+          selected = settings.showBottomBarRainfall,
           accentColor = accentColor,
           modifier = Modifier.weight(1f),
           centerContent = true,
-          testTag = "toggle_bottom_bar_precipitation_chip",
-          onClick = { onToggleBottomBarPrecipitation(!settings.showBottomBarPrecipitation) },
+          compactPadding = true,
+          testTag = "toggle_bottom_bar_rainfall_chip",
+          onClick = { onToggleBottomBarRainfall(!settings.showBottomBarRainfall) },
         )
       }
 
+      // Row 2 (Default ON): Rain Chance | Wind
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
+        TvSelectableChip(
+          label = if (settings.showBottomBarRainChance) "Rain Chance: ON" else "Rain Chance: OFF",
+          selected = settings.showBottomBarRainChance,
+          accentColor = accentColor,
+          modifier = Modifier.weight(1f),
+          centerContent = true,
+          compactPadding = true,
+          testTag = "toggle_bottom_bar_rain_chance_chip",
+          onClick = { onToggleBottomBarRainChance(!settings.showBottomBarRainChance) },
+        )
         TvSelectableChip(
           label = if (settings.showBottomBarWind) "Wind: ON" else "Wind: OFF",
           selected = settings.showBottomBarWind,
           accentColor = accentColor,
           modifier = Modifier.weight(1f),
           centerContent = true,
+          compactPadding = true,
           testTag = "toggle_bottom_bar_wind_chip",
           onClick = { onToggleBottomBarWind(!settings.showBottomBarWind) },
+        )
+      }
+
+      // Row 3 (Default OFF): Feels Like | Humidity / Dew
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        TvSelectableChip(
+          label = if (settings.showBottomBarFeelsLike) "Feels Like: ON" else "Feels Like: OFF",
+          selected = settings.showBottomBarFeelsLike,
+          accentColor = accentColor,
+          modifier = Modifier.weight(1f),
+          centerContent = true,
+          compactPadding = true,
+          testTag = "toggle_bottom_bar_feels_like_chip",
+          onClick = { onToggleBottomBarFeelsLike(!settings.showBottomBarFeelsLike) },
+        )
+        TvSelectableChip(
+          label = if (settings.showBottomBarHumidityDew) "Humidity / Dew: ON" else "Humidity / Dew: OFF",
+          selected = settings.showBottomBarHumidityDew,
+          accentColor = accentColor,
+          modifier = Modifier.weight(1f),
+          centerContent = true,
+          compactPadding = true,
+          testTag = "toggle_bottom_bar_humidity_dew_chip",
+          onClick = { onToggleBottomBarHumidityDew(!settings.showBottomBarHumidityDew) },
+        )
+      }
+
+      // Row 4 (Default OFF): UV Index | Air Quality
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        TvSelectableChip(
+          label = if (settings.showBottomBarUvIndex) "UV Index: ON" else "UV Index: OFF",
+          selected = settings.showBottomBarUvIndex,
+          accentColor = accentColor,
+          modifier = Modifier.weight(1f),
+          centerContent = true,
+          compactPadding = true,
+          testTag = "toggle_bottom_bar_uv_index_chip",
+          onClick = { onToggleBottomBarUvIndex(!settings.showBottomBarUvIndex) },
         )
         TvSelectableChip(
           label = if (settings.showBottomBarAirQuality) "Air Quality: ON" else "Air Quality: OFF",
@@ -1099,6 +1240,7 @@ private fun DisplayPanelsSectionCard(
           accentColor = accentColor,
           modifier = Modifier.weight(1f),
           centerContent = true,
+          compactPadding = true,
           testTag = "toggle_bottom_bar_air_quality_chip",
           onClick = { onToggleBottomBarAirQuality(!settings.showBottomBarAirQuality) },
         )

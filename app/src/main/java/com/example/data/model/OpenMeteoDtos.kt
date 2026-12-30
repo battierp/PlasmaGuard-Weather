@@ -20,6 +20,9 @@ data class CurrentWeatherDto(
   @Json(name = "weather_code") val weatherCode: Int?,
   @Json(name = "wind_speed_10m") val windSpeed10m: Double?,
   @Json(name = "wind_gusts_10m") val windGusts10m: Double? = null,
+  @Json(name = "precipitation") val precipitation: Double? = null,
+  @Json(name = "rain") val rain: Double? = null,
+  @Json(name = "snowfall") val snowfall: Double? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -28,10 +31,15 @@ data class HourlyWeatherDto(
   @Json(name = "temperature_2m") val temperature2m: List<Double>?,
   @Json(name = "weather_code") val weatherCode: List<Int>?,
   @Json(name = "precipitation_probability") val precipitationProbability: List<Int?>?,
+  @Json(name = "precipitation") val precipitation: List<Double?>? = null,
   @Json(name = "is_day") val isDay: List<Int>?,
   @Json(name = "wind_speed_10m") val windSpeed10m: List<Double?>? = null,
   @Json(name = "wind_direction_10m") val windDirection10m: List<Int?>? = null,
   @Json(name = "wind_gusts_10m") val windGusts10m: List<Double?>? = null,
+  @Json(name = "apparent_temperature") val apparentTemperature: List<Double?>? = null,
+  @Json(name = "relative_humidity_2m") val relativeHumidity2m: List<Int?>? = null,
+  @Json(name = "dew_point_2m") val dewPoint2m: List<Double?>? = null,
+  @Json(name = "uv_index") val uvIndex: List<Double?>? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -96,4 +104,91 @@ data class NwsAlertPropertiesDto(
   @Json(name = "severity") val severity: String?,
   @Json(name = "headline") val headline: String?,
   @Json(name = "status") val status: String?,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsPointsResponseDto(
+  @Json(name = "properties") val properties: NwsPointsPropertiesDto? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsPointsPropertiesDto(
+  @Json(name = "observationStations") val observationStations: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsStationsResponseDto(
+  @Json(name = "features") val features: List<NwsStationFeatureDto>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsStationFeatureDto(
+  @Json(name = "geometry") val geometry: NwsGeometryDto? = null,
+  @Json(name = "properties") val properties: NwsStationPropertiesDto? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsGeometryDto(
+  @Json(name = "coordinates") val coordinates: List<Double>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsStationPropertiesDto(
+  @Json(name = "stationIdentifier") val stationIdentifier: String? = null,
+  @Json(name = "name") val name: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsObservationResponseDto(
+  @Json(name = "properties") val properties: NwsObservationPropertiesDto? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsObservationPropertiesDto(
+  @Json(name = "timestamp") val timestamp: String? = null,
+  @Json(name = "textDescription") val textDescription: String? = null,
+  @Json(name = "presentWeather") val presentWeather: List<NwsPresentWeatherDto>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NwsPresentWeatherDto(
+  @Json(name = "intensity") val intensity: String? = null,
+  @Json(name = "modifier") val modifier: String? = null,
+  @Json(name = "weather") val weather: String? = null,
+  @Json(name = "rawString") val rawString: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NominatimResultDto(
+  @Json(name = "lat") val lat: String? = null,
+  @Json(name = "lon") val lon: String? = null,
+  @Json(name = "name") val name: String? = null,
+  @Json(name = "display_name") val displayName: String? = null,
+  @Json(name = "address") val address: NominatimAddressDto? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class NominatimAddressDto(
+  @Json(name = "house_number") val houseNumber: String? = null,
+  @Json(name = "road") val road: String? = null,
+  @Json(name = "residential") val residential: String? = null,
+  @Json(name = "neighbourhood") val neighbourhood: String? = null,
+  @Json(name = "quarter") val quarter: String? = null,
+  @Json(name = "suburb") val suburb: String? = null,
+  @Json(name = "borough") val borough: String? = null,
+  @Json(name = "city_district") val cityDistrict: String? = null,
+  @Json(name = "district") val district: String? = null,
+  @Json(name = "locality") val locality: String? = null,
+  @Json(name = "isolated_dwelling") val isolatedDwelling: String? = null,
+  @Json(name = "township") val township: String? = null,
+  @Json(name = "city") val city: String? = null,
+  @Json(name = "town") val town: String? = null,
+  @Json(name = "village") val village: String? = null,
+  @Json(name = "hamlet") val hamlet: String? = null,
+  @Json(name = "municipality") val municipality: String? = null,
+  @Json(name = "county") val county: String? = null,
+  @Json(name = "state") val state: String? = null,
+  @Json(name = "postcode") val postcode: String? = null,
+  @Json(name = "country") val country: String? = null,
+  @Json(name = "country_code") val countryCode: String? = null,
 )

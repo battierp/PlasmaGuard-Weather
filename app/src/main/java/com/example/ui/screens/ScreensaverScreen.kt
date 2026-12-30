@@ -436,12 +436,18 @@ fun ScreensaverRoute(
     }
 
     AnimatedVisibility(visible = !isDreamMode && showSettings, enter = fadeIn(), exit = fadeOut()) {
-      val currentAlerts =
-        (weatherState as? WeatherUiState.Ready)?.snapshot?.alerts.orEmpty()
+      val currentSnapshot = (weatherState as? WeatherUiState.Ready)?.snapshot
+      val currentAlerts = currentSnapshot?.alerts.orEmpty()
+      val liveObsSummary =
+        com.example.data.repository.formatLiveObservationSummary(
+          sourceLabel = currentSnapshot?.liveObsSourceLabel,
+          obsEpochMs = currentSnapshot?.liveObsEpochMs,
+        )
       SettingsOverlay(
         settings = settings,
         citySearchState = citySearchState,
         activeAlerts = currentAlerts,
+        liveObsSummary = liveObsSummary,
         accentColor = AuroraCyan,
         onDismiss = { onToggleSettings(false) },
         onQueryChange = viewModel::updateSearchQuery,
@@ -452,12 +458,17 @@ fun ScreensaverRoute(
         onToggleAutoRotateLocations = viewModel::setAutoRotateLocations,
         onSelectUnit = viewModel::setTemperatureUnit,
         onSelectWindUnit = viewModel::setWindSpeedUnit,
+        onSelectPrecipitationUnit = viewModel::setPrecipitationUnit,
         onToggle24Hour = viewModel::setUse24HourClock,
         onToggle7DayForecast = viewModel::setShow7DayForecast,
         onToggleBottomBarTemp24h = viewModel::setShowBottomBarTemp24h,
+        onToggleBottomBarRainfall = viewModel::setShowBottomBarRainfall,
+        onToggleBottomBarRainChance = viewModel::setShowBottomBarRainChance,
         onToggleBottomBarWind = viewModel::setShowBottomBarWind,
+        onToggleBottomBarFeelsLike = viewModel::setShowBottomBarFeelsLike,
+        onToggleBottomBarHumidityDew = viewModel::setShowBottomBarHumidityDew,
+        onToggleBottomBarUvIndex = viewModel::setShowBottomBarUvIndex,
         onToggleBottomBarAirQuality = viewModel::setShowBottomBarAirQuality,
-        onToggleBottomBarPrecipitation = viewModel::setShowBottomBarPrecipitation,
         onToggleSevereAlerts = viewModel::setShowSevereWeatherAlerts,
         onSelectAlertTickerSpeed = viewModel::setAlertTickerSpeed,
         onSelectDriftIntensity = viewModel::setDriftIntensity,
@@ -683,8 +694,12 @@ internal fun ScreensaverWeatherCanvas(
   val enabledBottomBarFaces =
     resolveEnabledBottomBarFaces(
       showTemp24h = settings.showBottomBarTemp24h,
-      showPrecipitation = settings.showBottomBarPrecipitation,
+      showRainfall = settings.showBottomBarRainfall,
+      showRainChance = settings.showBottomBarRainChance,
       showWind = settings.showBottomBarWind,
+      showFeelsLike = settings.showBottomBarFeelsLike,
+      showHumidityDew = settings.showBottomBarHumidityDew,
+      showUvIndex = settings.showBottomBarUvIndex,
       showAirQuality = settings.showBottomBarAirQuality,
     )
   val showBottomBar = enabledBottomBarFaces.isNotEmpty()
@@ -853,6 +868,7 @@ internal fun ScreensaverWeatherCanvas(
                   isShortHeight = isShortLandscape,
                   expandHeight = true,
                   enabledFaces = enabledBottomBarFaces,
+                  precipitationUnit = settings.precipitationUnit,
                   manualStepEvents = bottomBarStepEvents,
                   modifier = Modifier.weight(0.40f).fillMaxWidth().zIndex(0f),
                 )
@@ -918,6 +934,7 @@ internal fun ScreensaverWeatherCanvas(
                   isShortHeight = isShortLandscape,
                   expandHeight = true,
                   enabledFaces = enabledBottomBarFaces,
+                  precipitationUnit = settings.precipitationUnit,
                   manualStepEvents = bottomBarStepEvents,
                   modifier = Modifier.weight(0.38f).fillMaxWidth().zIndex(0f),
                 )
@@ -964,6 +981,7 @@ internal fun ScreensaverWeatherCanvas(
                     isShortHeight = false,
                     expandHeight = false,
                     enabledFaces = enabledBottomBarFaces,
+                    precipitationUnit = settings.precipitationUnit,
                     manualStepEvents = bottomBarStepEvents,
                     modifier = Modifier.fillMaxWidth().zIndex(0f),
                   )
@@ -1026,6 +1044,7 @@ internal fun ScreensaverWeatherCanvas(
                     isShortHeight = false,
                     expandHeight = false,
                     enabledFaces = enabledBottomBarFaces,
+                    precipitationUnit = settings.precipitationUnit,
                     manualStepEvents = bottomBarStepEvents,
                     modifier = Modifier.fillMaxWidth().zIndex(0f),
                   )

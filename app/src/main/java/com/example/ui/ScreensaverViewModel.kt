@@ -10,6 +10,7 @@ import com.example.data.model.AlertTickerSpeed
 import com.example.data.model.CitySearchResult
 import com.example.data.model.DriftIntensity
 import com.example.data.model.DriftMotionMode
+import com.example.data.model.PrecipitationUnit
 import com.example.data.model.SavedLocation
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.TextColorOption
@@ -20,6 +21,7 @@ import com.example.data.model.normalizeCityAutocompleteQuery
 import com.example.data.model.normalizeVersionTag
 import com.example.data.remote.NetworkModule
 import com.example.data.repository.CORE_WEATHER_REFRESH_INTERVAL_MS
+import com.example.data.repository.NOW_WEATHER_REFRESH_INTERVAL_MS
 import com.example.data.repository.WeatherRefreshTrigger
 import com.example.data.repository.WeatherRepository
 import com.example.data.update.ApkCompatibilityResult
@@ -152,8 +154,10 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
       sharedSettings
         .distinctUntilChangedBy {
           "${it.latitude}:${it.longitude}:${it.temperatureUnit.name}:${it.windSpeedUnit.name}:" +
-            "${it.show7DayForecast}:${it.showBottomBarTemp24h}:${it.showBottomBarWind}:" +
-            "${it.showBottomBarAirQuality}:${it.showBottomBarPrecipitation}:${it.showSevereWeatherAlerts}:${it.hasExplicitLocation}"
+            "${it.show7DayForecast}:${it.showBottomBarTemp24h}:${it.showBottomBarRainfall}:" +
+            "${it.showBottomBarRainChance}:${it.showBottomBarWind}:${it.showBottomBarFeelsLike}:" +
+            "${it.showBottomBarHumidityDew}:${it.showBottomBarUvIndex}:${it.showBottomBarAirQuality}:" +
+            "${it.showSevereWeatherAlerts}:${it.hasExplicitLocation}"
         }
         .collectLatest { currentSettings ->
           weatherRepo.hydrateDiskCacheIfNeeded()
@@ -170,8 +174,9 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
         .distinctUntilChangedBy {
           "${it.savedLocations.map { loc -> "${loc.latitude},${loc.longitude}" }}:" +
             "${it.temperatureUnit.name}:${it.windSpeedUnit.name}:${it.show7DayForecast}:" +
-            "${it.showBottomBarTemp24h}:${it.showBottomBarWind}:${it.showBottomBarAirQuality}:" +
-            "${it.showBottomBarPrecipitation}:${it.showSevereWeatherAlerts}"
+            "${it.showBottomBarTemp24h}:${it.showBottomBarRainfall}:${it.showBottomBarRainChance}:" +
+            "${it.showBottomBarWind}:${it.showBottomBarFeelsLike}:${it.showBottomBarHumidityDew}:" +
+            "${it.showBottomBarUvIndex}:${it.showBottomBarAirQuality}:${it.showSevereWeatherAlerts}"
         }
         .collectLatest { currentSettings ->
           if (currentSettings.savedLocations.size > 1) {
@@ -210,6 +215,18 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
       while (isActive) {
         _clockDisplay.value = buildClockDisplay(settings.value.use24HourClock)
         delay(10_000L)
+      }
+    }
+
+    // Lightweight 5-minute refresh for active location "now" weather (NWS live obs + Open-Meteo current)
+    viewModelScope.launch {
+      while (isActive) {
+        delay(NOW_WEATHER_REFRESH_INTERVAL_MS)
+        val current = settings.value
+        val updated = weatherRepo.refreshActiveNowWeather(current)
+        if (updated != null) {
+          _weatherState.value = WeatherUiState.Ready(updated)
+        }
       }
     }
 
@@ -253,6 +270,7 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
   }
 
   fun updateSearchQuery(query: String) {
+    // Submit-only search respects OpenStreetMap Nominatim's strict no-autocomplete policy.
     searchJob?.cancel()
     val normalized = normalizeCityAutocompleteQuery(query)
     if (normalized == null) {
@@ -267,13 +285,7 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
       }
       return
     }
-
-    _citySearchState.update { it.copy(query = query, statusMessage = null) }
-    searchJob =
-      viewModelScope.launch {
-        delay(320L)
-        executeCitySearch(query = normalized, showNoResultsMessage = false)
-      }
+    _citySearchState.update { it.copy(query = query, isSearching = false, statusMessage = null) }
   }
 
   fun submitCitySearch() {
@@ -295,29 +307,27 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
     }
     searchJob =
       viewModelScope.launch {
-        executeCitySearch(query = normalized, showNoResultsMessage = true)
+        executeCitySearch(query = normalized)
       }
   }
 
-  private suspend fun executeCitySearch(
-    query: String,
-    showNoResultsMessage: Boolean,
-  ) {
+  private suspend fun executeCitySearch(query: String) {
     _citySearchState.update { it.copy(isSearching = true, statusMessage = null) }
     weatherRepo
-      .searchCities(query)
-      .onSuccess { list ->
+      .searchCitiesHybrid(query)
+      .onSuccess { response ->
         if (_citySearchState.value.query.trim() != query) return@onSuccess
         lastCompletedSearchQuery = query
+        val list = response.results
         _citySearchState.update {
           it.copy(
             isSearching = false,
             results = list,
             statusMessage =
-              if (list.isEmpty() && (showNoResultsMessage || query.length >= 3)) {
-                "No matching locations found"
-              } else {
-                null
+              when {
+                list.isEmpty() -> "No matching addresses or cities found"
+                response.usedCityFallback -> "Showing city/zip matches (no exact street address match)"
+                else -> null
               },
           )
         }
@@ -327,8 +337,7 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
         _citySearchState.update {
           it.copy(
             isSearching = false,
-            statusMessage =
-              if (showNoResultsMessage) "Location search failed — check internet" else null,
+            statusMessage = "Location search failed — check internet",
           )
         }
       }
@@ -344,14 +353,18 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
         longitude = city.longitude,
         admin1 = city.admin1,
         country = city.country,
+        addressLine = city.addressLine,
         explicit = true,
       )
+      val savedNote =
+        if (!city.addressLine.isNullOrBlank()) "Saved ${city.name} (${city.addressLine})"
+        else "Location set & saved: ${city.name}"
       _citySearchState.update {
         it.copy(
           query = "",
           isSearching = false,
           results = emptyList(),
-          statusMessage = "Location set & saved: ${city.name}",
+          statusMessage = savedNote,
         )
       }
     }
@@ -406,6 +419,10 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
     viewModelScope.launch { prefsRepo.setWindSpeedUnit(unit) }
   }
 
+  fun setPrecipitationUnit(unit: PrecipitationUnit) {
+    viewModelScope.launch { prefsRepo.setPrecipitationUnit(unit) }
+  }
+
   fun setUse24HourClock(use24Hour: Boolean) {
     viewModelScope.launch {
       prefsRepo.setUse24HourClock(use24Hour)
@@ -441,8 +458,24 @@ class ScreensaverViewModel(application: Application) : AndroidViewModel(applicat
     viewModelScope.launch { prefsRepo.setShowBottomBarAirQuality(show) }
   }
 
-  fun setShowBottomBarPrecipitation(show: Boolean) {
-    viewModelScope.launch { prefsRepo.setShowBottomBarPrecipitation(show) }
+  fun setShowBottomBarRainfall(show: Boolean) {
+    viewModelScope.launch { prefsRepo.setShowBottomBarRainfall(show) }
+  }
+
+  fun setShowBottomBarRainChance(show: Boolean) {
+    viewModelScope.launch { prefsRepo.setShowBottomBarRainChance(show) }
+  }
+
+  fun setShowBottomBarFeelsLike(show: Boolean) {
+    viewModelScope.launch { prefsRepo.setShowBottomBarFeelsLike(show) }
+  }
+
+  fun setShowBottomBarHumidityDew(show: Boolean) {
+    viewModelScope.launch { prefsRepo.setShowBottomBarHumidityDew(show) }
+  }
+
+  fun setShowBottomBarUvIndex(show: Boolean) {
+    viewModelScope.launch { prefsRepo.setShowBottomBarUvIndex(show) }
   }
 
   fun setShowSevereWeatherAlerts(show: Boolean) {

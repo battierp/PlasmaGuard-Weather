@@ -317,12 +317,24 @@ internal fun SavedLocationPill(
             modifier = Modifier.size(15.dp),
           )
         }
-        Text(
-          text = location.displayLabel,
-          style = MaterialTheme.typography.labelLarge,
-          fontWeight = if (selected || selectFocused) FontWeight.SemiBold else FontWeight.Medium,
-          color = if (selected || selectFocused) SoftFrostText else SoftFrostText.copy(alpha = 0.84f),
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+          Text(
+            text = location.displayLabel,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected || selectFocused) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected || selectFocused) SoftFrostText else SoftFrostText.copy(alpha = 0.84f),
+            maxLines = 1,
+          )
+          if (!location.addressLine.isNullOrBlank()) {
+            Text(
+              text = location.addressLine,
+              style = MaterialTheme.typography.labelSmall,
+              color = SettingsHelperColor,
+              maxLines = 1,
+              overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+          }
+        }
       }
 
       if (canRemove) {

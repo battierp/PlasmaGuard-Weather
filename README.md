@@ -17,12 +17,16 @@
 - **7-Day Forecast Panel**
   - Optional vertical 7-day outlook alongside the hero cluster showing daily icons, precipitation chances, and high/low temperatures.
 - **3D Rotating Bottom Forecast Bar**
-  - Cycles through up to four 3D cube faces roughly every 15 seconds:
-    1. **24-Hour Forecast** — Hourly temperatures and condition glyphs.
-    2. **12-Hour Precipitation** — Rain/snow probability bars and intensity labels (`Dry`, `Slight`, `Chance`, `Likely`, `High`).
-    3. **12-Hour Wind Speed** — Wind speeds, gusts, and directional compass arrows.
-    4. **12-Hour Air Quality** — US AQI values and health category badges (`Good`, `Mod`, `Sens`, etc.).
-  - Automatically hides the entire bottom bar if all four panels are toggled off.
+  - Cycles through up to eight 3D cube faces roughly every 15 seconds (with a vertical indicator rail along the right edge):
+    1. **24-Hour Forecast** *(ON by default)* — Hourly temperatures and condition glyphs.
+    2. **12-Hour Rainfall** *(ON by default)* — Timeline ribbon showing expected rainfall/snowfall amounts in **in** or **mm**, with a combined 12-hour total and sunrise/sunset markers.
+    3. **12-Hour Rain Chance** *(ON by default)* — Hourly rain/snow probability percentages and intensity labels (`Dry`, `Slight`, `Chance`, `Likely`, `High`).
+    4. **12-Hour Wind Speed** *(ON by default)* — Wind speeds, gusts, and directional compass arrows.
+    5. **12-Hour Feels Like** *(OFF by default)* — Apparent temperatures highlighting noticeable wind chill or heat (`Chill`, `Feels`, `Warm`).
+    6. **12-Hour Humidity & Dew** *(OFF by default)* — Relative humidity percentages paired with hourly dew point temperatures.
+    7. **12-Hour UV Index** *(OFF by default)* — UV index values and exposure ratings (`Low`, `Mod`, `High`, `VHigh`, `Ext`).
+    8. **12-Hour Air Quality** *(OFF by default)* — US AQI values and health category badges (`Good`, `Mod`, `Sens`, etc.).
+  - Automatically hides the entire bottom bar if all eight panels are toggled off.
 - **Live Severe Weather Alerts**
   - Optional pinned top marquee banner displaying active NOAA / National Weather Service alerts (US locations), paired with global weather and air-quality data from Open-Meteo.
 - **Multi-City Support**
@@ -62,13 +66,14 @@ Open **Settings** to customize every part of the display:
 ### Units & Clock
 - **Temp:** Switch between **°F** and **°C**.
 - **Wind:** Switch between **mph** and **kph**.
+- **Rain:** Switch between **in** and **mm** for the 12-hour rainfall timeline.
 - **Clock:** Switch between **12-Hour** and **24-Hour** time formats.
 
 ### Display Panels & Alerts
 - **7-Day Forecast:** Show or hide the 7-day forecast panel (**ON** / **OFF**).
 - **Severe Alerts:** Show or hide the top severe weather marquee banner (**ON** / **OFF**).
 - **Severe Alerts Ticker Speed:** Choose **Slow**, **Normal**, or **Fast** for the scrolling severe weather banner.
-- **Bottom Bar (`0/4` – `4/4 enabled`):** Independently toggle **24h Temp**, **Precipitation**, **Wind**, and **Air Quality**. Turning all four **OFF** hides the bottom bar completely.
+- **Bottom Bar (`0/8` – `8/8 enabled`):** Independently toggle **24h Temp**, **Rainfall / hr**, **Rain Chance**, and **Wind** (ON by default), plus **Feels Like**, **Humidity / Dew**, **UV Index**, and **Air Quality** (OFF by default). Turning all eight **OFF** hides the bottom bar completely.
 
 ### Motion & Burn-In Shield
 - **Motion Mode:**

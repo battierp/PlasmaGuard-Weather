@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -124,9 +125,13 @@ class ExampleRobolectricTest {
     assertTrue(defaults.show7DayForecast)
     assertTrue(defaults.showBottomBar)
     assertTrue(defaults.showBottomBarTemp24h)
+    assertTrue(defaults.showBottomBarRainfall)
+    assertTrue(defaults.showBottomBarRainChance)
     assertTrue(defaults.showBottomBarWind)
-    assertTrue(defaults.showBottomBarAirQuality)
-    assertTrue(defaults.showBottomBarPrecipitation)
+    assertFalse(defaults.showBottomBarFeelsLike)
+    assertFalse(defaults.showBottomBarHumidityDew)
+    assertFalse(defaults.showBottomBarUvIndex)
+    assertFalse(defaults.showBottomBarAirQuality)
     assertTrue(defaults.showSevereWeatherAlerts)
     assertFalse(defaults.autoRotateLocations)
   }
@@ -216,12 +221,16 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `rotating cube cycles four forecast modes and maps wind compass, precip, and aqi labels`() {
+  fun `rotating cube cycles eight forecast modes and maps wind compass, precip, and aqi labels`() {
     assertEquals(
       listOf(
         "24-HOUR FORECAST",
-        "12-HOUR PRECIPITATION",
+        "12-HOUR RAINFALL",
+        "12-HOUR RAIN CHANCE",
         "12-HOUR WIND SPEED",
+        "12-HOUR FEELS LIKE",
+        "12-HOUR HUMIDITY & DEW",
+        "12-HOUR UV INDEX",
         "12-HOUR AIR QUALITY",
       ),
       HourlyCubeFace.entries.map { it.title },
@@ -447,7 +456,8 @@ class ExampleRobolectricTest {
         UserSettings(
           show7DayForecast = true,
           showBottomBarTemp24h = false,
-          showBottomBarPrecipitation = false,
+          showBottomBarRainfall = false,
+          showBottomBarRainChance = false,
           showBottomBarWind = false,
           showBottomBarAirQuality = false,
           showSevereWeatherAlerts = true,
@@ -515,7 +525,6 @@ class ExampleRobolectricTest {
             onToggleBottomBarTemp24h = {},
             onToggleBottomBarWind = {},
             onToggleBottomBarAirQuality = {},
-            onToggleBottomBarPrecipitation = {},
             onToggleSevereAlerts = {},
             onSelectDriftIntensity = {},
             onSelectDriftMotionMode = {},
@@ -645,18 +654,27 @@ class ExampleRobolectricTest {
     composeTestRule.waitForIdle()
     assertEquals(HourlyCubeFace.FORECAST_24H.title, activeFaceTitle())
 
-    // Press Down (+1): skips forward to 12-HOUR PRECIPITATION
+    // Press Down (+1): skips forward to 12-HOUR RAINFALL
     assertTrue(stepFlow.tryEmit(1))
     composeTestRule.mainClock.advanceTimeBy(600L)
     composeTestRule.waitForIdle()
-    assertEquals(HourlyCubeFace.PRECIPITATION_12H.title, activeFaceTitle())
+    assertEquals(HourlyCubeFace.RAINFALL_12H.title, activeFaceTitle())
 
-    // After normal 1x hold duration (14,050ms), must STILL be on PRECIPITATION because timer doubled
+    // After normal 1x hold duration (14,050ms), must STILL be on RAINFALL because timer doubled
     composeTestRule.mainClock.advanceTimeBy(com.example.ui.components.FACE_HOLD_DURATION_MS + 500L)
     composeTestRule.waitForIdle()
-    assertEquals(HourlyCubeFace.PRECIPITATION_12H.title, activeFaceTitle())
+    assertEquals(HourlyCubeFace.RAINFALL_12H.title, activeFaceTitle())
 
-    // After second half of doubled hold + roll completes, auto-advances to WIND
+    // After second half of doubled hold + roll completes, auto-advances to RAIN CHANCE
+    composeTestRule.mainClock.advanceTimeBy(
+      com.example.ui.components.FACE_HOLD_DURATION_MS +
+        com.example.ui.components.CUBE_ROLL_DURATION_MS +
+        300L
+    )
+    composeTestRule.waitForIdle()
+    assertEquals(HourlyCubeFace.RAIN_CHANCE_12H.title, activeFaceTitle())
+
+    // RAIN CHANCE uses the regular 1x hold timer and advances to WIND
     composeTestRule.mainClock.advanceTimeBy(
       com.example.ui.components.FACE_HOLD_DURATION_MS +
         com.example.ui.components.CUBE_ROLL_DURATION_MS +
@@ -665,27 +683,18 @@ class ExampleRobolectricTest {
     composeTestRule.waitForIdle()
     assertEquals(HourlyCubeFace.WIND_12H.title, activeFaceTitle())
 
-    // WIND uses the regular 1x hold timer and advances to AIR QUALITY
-    composeTestRule.mainClock.advanceTimeBy(
-      com.example.ui.components.FACE_HOLD_DURATION_MS +
-        com.example.ui.components.CUBE_ROLL_DURATION_MS +
-        300L
-    )
-    composeTestRule.waitForIdle()
-    assertEquals(HourlyCubeFace.AIR_QUALITY_12H.title, activeFaceTitle())
-
-    // Press Up (-1) twice to rewind AIR QUALITY -> WIND -> PRECIPITATION
+    // Press Up (-1) twice to rewind WIND -> RAIN CHANCE -> RAINFALL
     assertTrue(stepFlow.tryEmit(-1))
     composeTestRule.mainClock.advanceTimeBy(500L)
     assertTrue(stepFlow.tryEmit(-1))
     composeTestRule.mainClock.advanceTimeBy(500L)
     composeTestRule.waitForIdle()
-    assertEquals(HourlyCubeFace.PRECIPITATION_12H.title, activeFaceTitle())
+    assertEquals(HourlyCubeFace.RAINFALL_12H.title, activeFaceTitle())
 
-    // Stopped face (PRECIPITATION) again holds for doubled duration before returning to regular 1x on WIND
+    // Stopped face (RAINFALL) again holds for doubled duration before returning to regular 1x on RAIN CHANCE
     composeTestRule.mainClock.advanceTimeBy(com.example.ui.components.FACE_HOLD_DURATION_MS + 500L)
     composeTestRule.waitForIdle()
-    assertEquals(HourlyCubeFace.PRECIPITATION_12H.title, activeFaceTitle())
+    assertEquals(HourlyCubeFace.RAINFALL_12H.title, activeFaceTitle())
 
     composeTestRule.mainClock.advanceTimeBy(
       com.example.ui.components.FACE_HOLD_DURATION_MS +
@@ -693,7 +702,7 @@ class ExampleRobolectricTest {
         300L
     )
     composeTestRule.waitForIdle()
-    assertEquals(HourlyCubeFace.WIND_12H.title, activeFaceTitle())
+    assertEquals(HourlyCubeFace.RAIN_CHANCE_12H.title, activeFaceTitle())
   }
 
   @Test
@@ -721,7 +730,6 @@ class ExampleRobolectricTest {
             onToggleBottomBarTemp24h = {},
             onToggleBottomBarWind = {},
             onToggleBottomBarAirQuality = {},
-            onToggleBottomBarPrecipitation = {},
             onToggleSevereAlerts = {},
             onSelectDriftIntensity = {},
             onSelectDriftMotionMode = {},
@@ -754,16 +762,42 @@ class ExampleRobolectricTest {
       unitBounds.left > leftPanelBounds.right && unitBounds.bottom < rightPanelBounds.top,
     )
 
-    // Bottom Bar 2x2 toggles have uniform equal widths and aligned rows
-    val tempBounds = boundsOf("toggle_bottom_bar_temp_24h_chip")
-    val precipBounds = boundsOf("toggle_bottom_bar_precipitation_chip")
-    val windBounds = boundsOf("toggle_bottom_bar_wind_chip")
-    val aqiBounds = boundsOf("toggle_bottom_bar_air_quality_chip")
-    assertEquals(tempBounds.top, precipBounds.top, 1f)
-    assertEquals(windBounds.top, aqiBounds.top, 1f)
-    assertEquals(tempBounds.width, precipBounds.width, 1f)
-    assertEquals(windBounds.width, aqiBounds.width, 1f)
+    // Bottom Bar 4x2 toggles have uniform equal widths and 4 aligned rows (defaults ON above defaults OFF)
+    composeTestRule
+      .onNode(androidx.compose.ui.test.hasTestTag("toggle_bottom_bar_air_quality_chip"))
+      .performScrollTo()
+    composeTestRule.waitForIdle()
+    fun rawBoundsOf(tag: String) =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag(tag))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val tempBounds = rawBoundsOf("toggle_bottom_bar_temp_24h_chip")
+    val rainfallBounds = rawBoundsOf("toggle_bottom_bar_rainfall_chip")
+    val rainChanceBounds = rawBoundsOf("toggle_bottom_bar_rain_chance_chip")
+    val windBounds = rawBoundsOf("toggle_bottom_bar_wind_chip")
+    val feelsBounds = rawBoundsOf("toggle_bottom_bar_feels_like_chip")
+    val humidityBounds = rawBoundsOf("toggle_bottom_bar_humidity_dew_chip")
+    val uvBounds = rawBoundsOf("toggle_bottom_bar_uv_index_chip")
+    val aqiBounds = rawBoundsOf("toggle_bottom_bar_air_quality_chip")
+    assertEquals(tempBounds.top, rainfallBounds.top, 1f)
+    assertEquals(rainChanceBounds.top, windBounds.top, 1f)
+    assertEquals(feelsBounds.top, humidityBounds.top, 1f)
+    assertEquals(uvBounds.top, aqiBounds.top, 1f)
+    assertTrue(tempBounds.bottom <= rainChanceBounds.top + 1f)
+    assertTrue(rainChanceBounds.bottom <= feelsBounds.top + 1f)
+    assertTrue(feelsBounds.bottom <= uvBounds.top + 1f)
+    assertEquals(tempBounds.width, rainfallBounds.width, 1f)
+    assertEquals(tempBounds.width, rainChanceBounds.width, 1f)
     assertEquals(tempBounds.width, windBounds.width, 1f)
+    assertEquals(tempBounds.width, feelsBounds.width, 1f)
+    assertEquals(tempBounds.width, humidityBounds.width, 1f)
+    assertEquals(tempBounds.width, uvBounds.width, 1f)
+    assertEquals(tempBounds.width, aqiBounds.width, 1f)
+    // Verify Precipitation View sub-row is gone
+    composeTestRule
+      .onNode(androidx.compose.ui.test.hasTestTag("precipitation_style_group"))
+      .assertDoesNotExist()
 
     // All 5 Drift Speed tiles sit on a single aligned row with equal widths
     val driftBounds =
@@ -882,7 +916,8 @@ class ExampleRobolectricTest {
         UserSettings(
           show7DayForecast = true,
           showBottomBarTemp24h = false,
-          showBottomBarPrecipitation = true,
+          showBottomBarRainfall = false,
+          showBottomBarRainChance = true,
           showBottomBarWind = false,
           showBottomBarAirQuality = false,
           showSevereWeatherAlerts = false,
@@ -952,17 +987,17 @@ class ExampleRobolectricTest {
       )
     }
 
-    // Standard 540dp TV height: Precipitation ("Slight") and Wind ("mph SW")
+    // Standard 540dp TV height: Rain Chance ("Slight") and Wind ("mph SW")
     verifySubLabelUnclipped("Slight")
     settingsState.value =
-      settingsState.value.copy(showBottomBarPrecipitation = false, showBottomBarWind = true)
+      settingsState.value.copy(showBottomBarRainChance = false, showBottomBarWind = true)
     verifySubLabelUnclipped("mph SW")
 
-    // Short 440dp TV height: Wind ("mph SW") and Precipitation ("Slight")
+    // Short 440dp TV height: Wind ("mph SW") and Rain Chance ("Slight")
     viewportHeightState.value = 440.dp
     verifySubLabelUnclipped("mph SW")
     settingsState.value =
-      settingsState.value.copy(showBottomBarPrecipitation = true, showBottomBarWind = false)
+      settingsState.value.copy(showBottomBarRainChance = true, showBottomBarWind = false)
     verifySubLabelUnclipped("Slight")
   }
 
@@ -1028,9 +1063,10 @@ class ExampleRobolectricTest {
               UserSettings(
                 show7DayForecast = true,
                 showBottomBarTemp24h = true,
-                showBottomBarPrecipitation = true,
+                showBottomBarRainfall = true,
+                showBottomBarRainChance = true,
                 showBottomBarWind = true,
-                showBottomBarAirQuality = true,
+                showBottomBarAirQuality = false,
               ),
             clockDisplay = ClockDisplay("5:12 PM", "Thu, Nov 26"),
             plasma = plasma,
@@ -1088,7 +1124,7 @@ class ExampleRobolectricTest {
     assertTrue(stepFlow.tryEmit(1))
     composeTestRule.mainClock.advanceTimeBy(500L)
     composeTestRule.waitForIdle()
-    assertEquals(HourlyCubeFace.PRECIPITATION_12H.title, activeBottomBarFace())
+    assertEquals(HourlyCubeFace.RAINFALL_12H.title, activeBottomBarFace())
     assertEquals("Humidity & Wind", activeHeroDetailFace())
 
     // At ~10 seconds total elapsed, hero details cube rolls to Low & High
@@ -1241,7 +1277,6 @@ class ExampleRobolectricTest {
             onToggleBottomBarTemp24h = {},
             onToggleBottomBarWind = {},
             onToggleBottomBarAirQuality = {},
-            onToggleBottomBarPrecipitation = {},
             onToggleSevereAlerts = {},
             onSelectAlertTickerSpeed = { pickedSpeed = it },
             onSelectDriftIntensity = {},
@@ -1330,7 +1365,6 @@ class ExampleRobolectricTest {
             onToggleBottomBarTemp24h = {},
             onToggleBottomBarWind = {},
             onToggleBottomBarAirQuality = {},
-            onToggleBottomBarPrecipitation = {},
             onToggleSevereAlerts = {},
             onSelectAlertTickerSpeed = {},
             onSelectDriftIntensity = {},
@@ -1404,8 +1438,8 @@ class ExampleRobolectricTest {
       isFocusedTag("check_app_update_button"),
     )
     assertFalse(
-      "Expected Precipitation chip not to steal D-Pad Down focus from Refresh Weather",
-      isFocusedTag("toggle_bottom_bar_precipitation_chip"),
+      "Expected Air Quality chip not to steal D-Pad Down focus from Refresh Weather",
+      isFocusedTag("toggle_bottom_bar_air_quality_chip"),
     )
 
     // D-Pad Left from Refresh Weather MUST still allow crossing the middle plane intentionally
@@ -1465,7 +1499,6 @@ class ExampleRobolectricTest {
             onToggleBottomBarTemp24h = {},
             onToggleBottomBarWind = {},
             onToggleBottomBarAirQuality = {},
-            onToggleBottomBarPrecipitation = {},
             onToggleSevereAlerts = {},
             onSelectDriftIntensity = {},
             onSelectDriftMotionMode = {},
@@ -1560,7 +1593,6 @@ class ExampleRobolectricTest {
             onToggleBottomBarTemp24h = {},
             onToggleBottomBarWind = {},
             onToggleBottomBarAirQuality = {},
-            onToggleBottomBarPrecipitation = {},
             onToggleSevereAlerts = {},
             onSelectDriftIntensity = {},
             onSelectDriftMotionMode = {},
@@ -1647,7 +1679,6 @@ class ExampleRobolectricTest {
             onToggleBottomBarTemp24h = {},
             onToggleBottomBarWind = {},
             onToggleBottomBarAirQuality = {},
-            onToggleBottomBarPrecipitation = {},
             onToggleSevereAlerts = {},
             onSelectDriftIntensity = {},
             onSelectDriftMotionMode = {},
@@ -1718,4 +1749,168 @@ class ExampleRobolectricTest {
       )
     }
   }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `tapping location search box enters edit mode and accepts typed query`() {
+    var latestQuery = ""
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        val queryState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+        Box(modifier = Modifier.size(960.dp, 540.dp)) {
+          com.example.ui.screens.SettingsOverlay(
+            settings = UserSettings(),
+            citySearchState = com.example.ui.CitySearchUiState(query = queryState.value),
+            activeAlerts = emptyList(),
+            accentColor = AuroraCyan,
+            onDismiss = {},
+            onQueryChange = {
+              queryState.value = it
+              latestQuery = it
+            },
+            onSearchSubmit = {},
+            onSelectCity = {},
+            onSelectSavedLocation = {},
+            onRemoveSavedLocation = {},
+            onToggleAutoRotateLocations = {},
+            onSelectUnit = {},
+            onSelectWindUnit = {},
+            onToggle24Hour = {},
+            onToggle7DayForecast = {},
+            onToggleBottomBarTemp24h = {},
+            onToggleBottomBarWind = {},
+            onToggleBottomBarAirQuality = {},
+            onToggleSevereAlerts = {},
+            onSelectDriftIntensity = {},
+            onSelectDriftMotionMode = {},
+            onSelectTextColor = {},
+            onRefreshWeather = {},
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    val searchBox = composeTestRule.onNode(androidx.compose.ui.test.hasTestTag("city_search_input"))
+    searchBox.performScrollTo()
+    searchBox.performClick()
+    composeTestRule.waitForIdle()
+
+    // After tap, overlay interceptor disappears and BasicTextField becomes editable
+    composeTestRule
+      .onNode(androidx.compose.ui.test.hasText("Type address, city, or zip..."))
+      .assertExists()
+    searchBox.performTextInput("Castaic, CA")
+    composeTestRule.waitForIdle()
+    assertEquals("Castaic, CA", latestQuery)
+  }
+
+  @Test
+  @Config(qualifiers = "w960dp-h540dp")
+  fun `eight-face indicator rail fits within bottom bar height and new panels render values`() {
+    val plasma =
+      PlasmaShieldState(
+        initialColors =
+          PlasmaColors(
+            primaryTextColor = SoftFrostText,
+            secondaryTextColor = SoftFrostText.copy(alpha = 0.8f),
+            primaryAccent = AuroraCyan,
+            secondaryAccent = AuroraCyan.copy(alpha = 0.8f),
+          ),
+        offsetXDpFloatState = mutableFloatStateOf(0f),
+        offsetYDpFloatState = mutableFloatStateOf(0f),
+        pulseState = mutableFloatStateOf(0.5f),
+      )
+    val snapshot =
+      WeatherSnapshot(
+        locationName = "Castaic",
+        latitude = 34.4889,
+        longitude = -118.6229,
+        currentTemp = 72,
+        feelsLikeTemp = 78,
+        todayHighTemp = 80,
+        todayLowTemp = 54,
+        currentCondition = WeatherCondition.SUNNY,
+        tempUnit = TemperatureUnit.FAHRENHEIT,
+        windSpeed = 6,
+        windGusts = 11,
+        windUnitLabel = "mph",
+        humidityPercent = 65,
+        hourlySlots =
+          (0 until 12).map { idx ->
+            HourlySlot(idx, 0, 70, WeatherCondition.SUNNY, 0, isDay = true, isNow = idx == 0)
+          },
+        next12Hours =
+          (0 until 12).map { idx ->
+            HourlyMetricSlot(
+              hour24 = idx,
+              minute = 0,
+              precipProbability = 10,
+              windSpeed = 6,
+              windGusts = 11,
+              windDirectionDeg = 180,
+              usAqi = 42,
+              precipAmountMm = 0.0,
+              isSnow = false,
+              feelsLikeTemp = 78,
+              humidityPercent = 72,
+              dewPointTemp = 59,
+              uvIndex = 7.0,
+            )
+          },
+        dailyForecasts = emptyList(),
+        fetchedAtEpochMs = 1_000_000L,
+      )
+
+    val panelState = androidx.compose.runtime.mutableStateOf(HourlyCubeFace.entries.toList())
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.setContent {
+      PlasmaSkyTheme {
+        Box(modifier = Modifier.size(900.dp, 200.dp)) {
+          com.example.ui.components.RotatingHourlyCubePanel(
+            snapshot = snapshot,
+            use24Hour = false,
+            plasma = plasma,
+            isCompact = false,
+            isShortHeight = false,
+            expandHeight = true,
+            enabledFaces = panelState.value,
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    val panelBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("hourly_forecast_section"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val railBounds =
+      composeTestRule
+        .onNode(androidx.compose.ui.test.hasTestTag("bottom_bar_cube_indicator"))
+        .fetchSemanticsNode()
+        .boundsInRoot
+    assertTrue(
+      "Expected 8-face rail height (${railBounds.height}) to fit inside panel (${panelBounds.height})",
+      railBounds.height <= panelBounds.height - 20f,
+    )
+
+    // Render each new panel individually to confirm values and labels appear cleanly
+    panelState.value = listOf(HourlyCubeFace.FEELS_LIKE_12H)
+    composeTestRule.waitForIdle()
+    composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("78°"))[0].assertExists()
+    composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Warm"))[0].assertExists()
+
+    panelState.value = listOf(HourlyCubeFace.HUMIDITY_DEW_12H)
+    composeTestRule.waitForIdle()
+    composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("72%"))[0].assertExists()
+    composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Dew 59°"))[0].assertExists()
+
+    panelState.value = listOf(HourlyCubeFace.UV_INDEX_12H)
+    composeTestRule.waitForIdle()
+    composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("7"))[0].assertExists()
+    composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("High"))[0].assertExists()
+  }
 }
+

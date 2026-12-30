@@ -215,12 +215,16 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun `rotating cube cycles four forecast modes and maps labels`() {
+  fun `rotating cube cycles eight forecast modes and maps labels`() {
     assertEquals(
       listOf(
         "24-HOUR FORECAST",
-        "12-HOUR PRECIPITATION",
+        "12-HOUR RAINFALL",
+        "12-HOUR RAIN CHANCE",
         "12-HOUR WIND SPEED",
+        "12-HOUR FEELS LIKE",
+        "12-HOUR HUMIDITY & DEW",
+        "12-HOUR UV INDEX",
         "12-HOUR AIR QUALITY",
       ),
       HourlyCubeFace.entries.map { it.title },
@@ -313,26 +317,58 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun `units default to fahrenheit, mph, 12-hour and bottom bar hides only when all 4 items are off`() {
+  fun `units default to fahrenheit, mph, 12-hour and bottom bar defaults to 4 on 4 off`() {
     val defaults = UserSettings()
     assertEquals(com.example.data.model.TemperatureUnit.FAHRENHEIT, defaults.temperatureUnit)
     assertEquals(WindSpeedUnit.MPH, defaults.windSpeedUnit)
     assertFalse(defaults.use24HourClock)
     assertTrue(defaults.showBottomBar)
+    assertTrue(defaults.showBottomBarTemp24h)
+    assertTrue(defaults.showBottomBarRainfall)
+    assertTrue(defaults.showBottomBarRainChance)
+    assertTrue(defaults.showBottomBarWind)
+    assertFalse(defaults.showBottomBarFeelsLike)
+    assertFalse(defaults.showBottomBarHumidityDew)
+    assertFalse(defaults.showBottomBarUvIndex)
+    assertFalse(defaults.showBottomBarAirQuality)
+    assertEquals(
+      listOf(
+        HourlyCubeFace.FORECAST_24H,
+        HourlyCubeFace.RAINFALL_12H,
+        HourlyCubeFace.RAIN_CHANCE_12H,
+        HourlyCubeFace.WIND_12H,
+      ),
+      com.example.ui.components.resolveEnabledBottomBarFaces(
+        showTemp24h = defaults.showBottomBarTemp24h,
+        showRainfall = defaults.showBottomBarRainfall,
+        showRainChance = defaults.showBottomBarRainChance,
+        showWind = defaults.showBottomBarWind,
+        showFeelsLike = defaults.showBottomBarFeelsLike,
+        showHumidityDew = defaults.showBottomBarHumidityDew,
+        showUvIndex = defaults.showBottomBarUvIndex,
+        showAirQuality = defaults.showBottomBarAirQuality,
+      ),
+    )
+
     assertEquals(
       HourlyCubeFace.entries,
       com.example.ui.components.resolveEnabledBottomBarFaces(
-        showTemp24h = defaults.showBottomBarTemp24h,
-        showPrecipitation = defaults.showBottomBarPrecipitation,
-        showWind = defaults.showBottomBarWind,
-        showAirQuality = defaults.showBottomBarAirQuality,
+        showTemp24h = true,
+        showRainfall = true,
+        showRainChance = true,
+        showWind = true,
+        showFeelsLike = true,
+        showHumidityDew = true,
+        showUvIndex = true,
+        showAirQuality = true,
       ),
     )
 
     val windOnly =
       defaults.copy(
         showBottomBarTemp24h = false,
-        showBottomBarPrecipitation = false,
+        showBottomBarRainfall = false,
+        showBottomBarRainChance = false,
         showBottomBarAirQuality = false,
       )
     assertTrue(windOnly.showBottomBar)
@@ -340,8 +376,12 @@ class ExampleUnitTest {
       listOf(HourlyCubeFace.WIND_12H),
       com.example.ui.components.resolveEnabledBottomBarFaces(
         showTemp24h = windOnly.showBottomBarTemp24h,
-        showPrecipitation = windOnly.showBottomBarPrecipitation,
+        showRainfall = windOnly.showBottomBarRainfall,
+        showRainChance = windOnly.showBottomBarRainChance,
         showWind = windOnly.showBottomBarWind,
+        showFeelsLike = windOnly.showBottomBarFeelsLike,
+        showHumidityDew = windOnly.showBottomBarHumidityDew,
+        showUvIndex = windOnly.showBottomBarUvIndex,
         showAirQuality = windOnly.showBottomBarAirQuality,
       ),
     )
@@ -351,11 +391,25 @@ class ExampleUnitTest {
     assertTrue(
       com.example.ui.components.resolveEnabledBottomBarFaces(
         showTemp24h = allOff.showBottomBarTemp24h,
-        showPrecipitation = allOff.showBottomBarPrecipitation,
+        showRainfall = allOff.showBottomBarRainfall,
+        showRainChance = allOff.showBottomBarRainChance,
         showWind = allOff.showBottomBarWind,
+        showFeelsLike = allOff.showBottomBarFeelsLike,
+        showHumidityDew = allOff.showBottomBarHumidityDew,
+        showUvIndex = allOff.showBottomBarUvIndex,
         showAirQuality = allOff.showBottomBarAirQuality,
       ).isEmpty(),
     )
+  }
+
+  @Test
+  fun `uv category labels cover full uv index range`() {
+    assertEquals("N/A", com.example.data.model.uvCategoryLabel(null))
+    assertEquals("Low", com.example.data.model.uvCategoryLabel(2.4))
+    assertEquals("Mod", com.example.data.model.uvCategoryLabel(4.5))
+    assertEquals("High", com.example.data.model.uvCategoryLabel(6.2))
+    assertEquals("VHigh", com.example.data.model.uvCategoryLabel(9.0))
+    assertEquals("Ext", com.example.data.model.uvCategoryLabel(11.5))
   }
 
   @Test
@@ -525,13 +579,17 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun `selective open-meteo query omits disabled panels and trims forecast days`() {
+  fun `selective open-meteo query omits disabled panels and keeps defaults at 8 hourly vars`() {
     val minimal =
       UserSettings(
         show7DayForecast = false,
         showBottomBarTemp24h = false,
-        showBottomBarPrecipitation = false,
+        showBottomBarRainfall = false,
+        showBottomBarRainChance = false,
         showBottomBarWind = false,
+        showBottomBarFeelsLike = false,
+        showBottomBarHumidityDew = false,
+        showBottomBarUvIndex = false,
         showBottomBarAirQuality = false,
         showSevereWeatherAlerts = false,
       )
@@ -545,11 +603,37 @@ class ExampleUnitTest {
       com.example.data.repository.resolveOpenMeteoForecastDays(minimal, include7DayForecast = false),
     )
 
-    val bottomBarOnly = minimal.copy(showBottomBarPrecipitation = true)
-    assertEquals("precipitation_probability", com.example.data.repository.buildOpenMeteoHourlyParam(bottomBarOnly))
+    val defaultHourly = com.example.data.repository.buildOpenMeteoHourlyParam(UserSettings())!!.split(",")
+    assertEquals(8, defaultHourly.size)
+    assertFalse(defaultHourly.contains("apparent_temperature"))
+    assertFalse(defaultHourly.contains("relative_humidity_2m"))
+    assertFalse(defaultHourly.contains("uv_index"))
+
+    val rainfallOnly = minimal.copy(showBottomBarRainfall = true)
+    assertEquals(
+      "precipitation,weather_code",
+      com.example.data.repository.buildOpenMeteoHourlyParam(rainfallOnly),
+    )
     assertEquals(
       2,
-      com.example.data.repository.resolveOpenMeteoForecastDays(bottomBarOnly, include7DayForecast = false),
+      com.example.data.repository.resolveOpenMeteoForecastDays(rainfallOnly, include7DayForecast = false),
+    )
+
+    val rainChanceOnly = minimal.copy(showBottomBarRainChance = true)
+    assertEquals(
+      "precipitation_probability",
+      com.example.data.repository.buildOpenMeteoHourlyParam(rainChanceOnly),
+    )
+
+    val optionalPanels =
+      minimal.copy(
+        showBottomBarFeelsLike = true,
+        showBottomBarHumidityDew = true,
+        showBottomBarUvIndex = true,
+      )
+    assertEquals(
+      "apparent_temperature,relative_humidity_2m,dew_point_2m,uv_index",
+      com.example.data.repository.buildOpenMeteoHourlyParam(optionalPanels),
     )
 
     val sevenDayEnabled = minimal.copy(show7DayForecast = true)
@@ -565,7 +649,13 @@ class ExampleUnitTest {
 
   @Test
   fun `city cache planner enforces 20m core cadence, 1h 7-day cadence, and immediate fetch on toggle-on`() {
-    val allEnabled = UserSettings()
+    val allEnabled =
+      UserSettings(
+        showBottomBarFeelsLike = true,
+        showBottomBarHumidityDew = true,
+        showBottomBarUvIndex = true,
+        showBottomBarAirQuality = true,
+      )
     val t0 = 1_000_000_000L
     val dummySnapshot =
       com.example.data.model.WeatherSnapshot(
@@ -596,7 +686,22 @@ class ExampleUnitTest {
         includedAirQuality = true,
         includedSevereAlerts = true,
         has7DayData = true,
+        includedPrecipAmount = true,
+        includedFeelsLike12h = true,
+        includedHumidityDew12h = true,
+        includedUvIndex12h = true,
       )
+
+    // Legacy cached entry missing hourly rainfall volumes triggers an immediate core refetch
+    val legacyEntry = warmEntry.copy(includedPrecipAmount = false)
+    val upgradedPlan =
+      com.example.data.repository.planCityFetch(
+        cachedEntry = legacyEntry,
+        settings = allEnabled,
+        trigger = com.example.data.repository.WeatherRefreshTrigger.AUTO_OR_CACHE,
+        nowMs = t0 + 2 * 60_000L,
+      )
+    assertTrue(upgradedPlan.fetchCoreForecast)
 
     // Auto-rotate 2 minutes later hits cache with zero network calls
     val twoMinutesLater =
@@ -774,5 +879,269 @@ class ExampleUnitTest {
       "com.android.tv.settings",
       com.example.dream.ANDROID_TV_SETTINGS_PACKAGE,
     )
+  }
+
+  @Test
+  fun `nws present weather parsing catches drizzle rain snow fog and storm`() {
+    val dz = listOf(com.example.data.model.NwsPresentWeatherDto(rawString = "-DZ"))
+    assertEquals(
+      WeatherCondition.DRIZZLE,
+      com.example.data.repository.parseNwsConditionOverride(dz, "Overcast", isDay = true),
+    )
+    assertEquals(
+      WeatherCondition.RAINY,
+      com.example.data.repository.parseNwsConditionOverride(
+        listOf(com.example.data.model.NwsPresentWeatherDto(rawString = "-RA")),
+        "Light Rain",
+        isDay = true,
+      ),
+    )
+    assertEquals(
+      WeatherCondition.SNOWY,
+      com.example.data.repository.parseNwsConditionOverride(
+        listOf(com.example.data.model.NwsPresentWeatherDto(rawString = "-SN")),
+        "Light Snow",
+        isDay = false,
+      ),
+    )
+    assertEquals(
+      WeatherCondition.STORMY,
+      com.example.data.repository.parseNwsConditionOverride(
+        listOf(com.example.data.model.NwsPresentWeatherDto(rawString = "TSRA")),
+        "Thunderstorm",
+        isDay = true,
+      ),
+    )
+    assertEquals(
+      WeatherCondition.DRIZZLE,
+      com.example.data.repository.parseNwsConditionOverride(null, "Light Drizzle and Mist", isDay = true),
+    )
+    assertEquals(
+      WeatherCondition.FOGGY,
+      com.example.data.repository.parseNwsConditionOverride(
+        listOf(com.example.data.model.NwsPresentWeatherDto(rawString = "BR")),
+        "Mist",
+        isDay = true,
+      ),
+    )
+  }
+
+  @Test
+  fun `live condition resolver prefers fresh nearby nws obs and cross-checks open-meteo precip`() {
+    val nowMs = 1_700_000_000_000L
+    // Fresh nearby NWS drizzle beats Open-Meteo cloudy code 3
+    val fromNws =
+      com.example.data.repository.resolveLiveCondition(
+        openMeteoCode = 3,
+        isDay = true,
+        currentPrecipitationMm = 0.0,
+        currentRainMm = 0.0,
+        currentSnowfallCm = 0.0,
+        nwsStationId = "KLAX",
+        nwsCondition = WeatherCondition.DRIZZLE,
+        nwsTimestampMs = nowMs - 15 * 60_000L,
+        nwsDistanceKm = 12.0,
+        nowMs = nowMs,
+      )
+    assertEquals(WeatherCondition.DRIZZLE, fromNws.condition)
+    assertEquals("NWS KLAX", fromNws.sourceLabel)
+
+    // Stale (>90m) or distant (>30km) NWS observation is ignored in favor of Open-Meteo precip cross-check
+    val fromPrecipCrossCheck =
+      com.example.data.repository.resolveLiveCondition(
+        openMeteoCode = 3,
+        isDay = true,
+        currentPrecipitationMm = 0.2,
+        currentRainMm = 0.2,
+        currentSnowfallCm = 0.0,
+        nwsStationId = "KOLD",
+        nwsCondition = WeatherCondition.SUNNY,
+        nwsTimestampMs = nowMs - 120 * 60_000L,
+        nwsDistanceKm = 10.0,
+        nowMs = nowMs,
+      )
+    assertEquals(WeatherCondition.DRIZZLE, fromPrecipCrossCheck.condition)
+    assertEquals("Open-Meteo precip", fromPrecipCrossCheck.sourceLabel)
+
+    val heavyRainUpgrade =
+      com.example.data.repository.resolveLiveCondition(
+        openMeteoCode = 3,
+        isDay = false,
+        currentPrecipitationMm = 0.8,
+        currentRainMm = 0.8,
+        currentSnowfallCm = 0.0,
+        nwsStationId = null,
+        nwsCondition = null,
+        nwsTimestampMs = null,
+        nwsDistanceKm = null,
+        nowMs = nowMs,
+      )
+    assertEquals(WeatherCondition.RAINY, heavyRainUpgrade.condition)
+
+    val snowUpgrade =
+      com.example.data.repository.resolveLiveCondition(
+        openMeteoCode = 3,
+        isDay = false,
+        currentPrecipitationMm = 0.4,
+        currentRainMm = 0.0,
+        currentSnowfallCm = 0.3,
+        nwsStationId = null,
+        nwsCondition = null,
+        nwsTimestampMs = null,
+        nwsDistanceKm = null,
+        nowMs = nowMs,
+      )
+    assertEquals(WeatherCondition.SNOWY, snowUpgrade.condition)
+  }
+
+  @Test
+  fun `saved location matching distinguishes nearby street addresses while preserving city matching`() {
+    val addrA =
+      SavedLocation(
+        name = "Castaic",
+        admin1 = "California",
+        country = "United States",
+        latitude = 34.4889,
+        longitude = -118.6229,
+        addressLine = "123 Corsica Place, Castaic, California 91384",
+      )
+    assertTrue(addrA.hasStreetAddress)
+    assertTrue(addrA.matches(34.4890, -118.6230))
+    assertFalse(addrA.matches(34.4920, -118.6229)) // ~340m away -> distinct pin
+
+    val legacyCity =
+      SavedLocation(
+        name = "Castaic",
+        admin1 = "California",
+        country = "United States",
+        latitude = 34.4889,
+        longitude = -118.6229,
+      )
+    assertFalse(legacyCity.hasStreetAddress)
+    assertTrue(legacyCity.matches(34.4920, -118.6229)) // legacy wider tolerance preserved
+  }
+
+  @Test
+  fun `nominatim formatter extracts city name and compact street address`() {
+    val dto =
+      com.example.data.model.NominatimResultDto(
+        lat = "34.4889",
+        lon = "-118.6229",
+        address =
+          com.example.data.model.NominatimAddressDto(
+            houseNumber = "28300",
+            road = "Corsica Place",
+            town = "Castaic",
+            state = "California",
+            postcode = "91384",
+            country = "United States",
+          ),
+      )
+    val parsed = com.example.data.repository.formatNominatimResult(dto)
+    assertEquals("Castaic", parsed?.name)
+    assertEquals("28300 Corsica Place, Castaic, California 91384", parsed?.addressLine)
+    assertTrue(parsed?.isAddressMatch == true)
+
+    // Unincorporated community stored in suburb instead of town/city must NOT fall back to county ("Los Angeles")
+    val suburbDto =
+      com.example.data.model.NominatimResultDto(
+        lat = "34.4889",
+        lon = "-118.6229",
+        name = "Corsica Place",
+        displayName = "Corsica Place, Castaic, Los Angeles County, California, 91384, United States",
+        address =
+          com.example.data.model.NominatimAddressDto(
+            road = "Corsica Place",
+            suburb = "Castaic",
+            county = "Los Angeles County",
+            state = "California",
+            postcode = "91384",
+            country = "United States",
+          ),
+      )
+    val suburbParsed = com.example.data.repository.formatNominatimResult(suburbDto)
+    assertEquals("Castaic", suburbParsed?.name)
+    assertEquals("Corsica Place, Castaic, California 91384", suburbParsed?.addressLine)
+
+    // Unincorporated community present only in display_name (before county) must still win over county
+    val displayFallbackDto =
+      com.example.data.model.NominatimResultDto(
+        lat = "34.4889",
+        lon = "-118.6229",
+        name = "Corsica Place",
+        displayName = "Corsica Place, Castaic, Los Angeles County, California, 91384, United States",
+        address =
+          com.example.data.model.NominatimAddressDto(
+            road = "Corsica Place",
+            county = "Los Angeles County",
+            state = "California",
+            postcode = "91384",
+            country = "United States",
+          ),
+      )
+    val displayParsed = com.example.data.repository.formatNominatimResult(displayFallbackDto)
+    assertEquals("Castaic", displayParsed?.name)
+    assertEquals("Corsica Place, Castaic, California 91384", displayParsed?.addressLine)
+  }
+
+  @Test
+  fun `iso timestamp parser and observation summary work reliably`() {
+    val ts = com.example.data.repository.parseIsoTimestampEpochMs("2026-12-30T08:00:00+00:00")
+    assertTrue(ts != null)
+    val tsFrac = com.example.data.repository.parseIsoTimestampEpochMs("2026-12-30T08:00:00.123Z")
+    assertEquals(ts, tsFrac)
+    assertEquals(
+      "Live: NWS KVNY · 8m ago",
+      com.example.data.repository.formatLiveObservationSummary("NWS KVNY", ts, nowMs = ts!! + 8 * 60_000L),
+    )
+  }
+
+  @Test
+  fun `precipitation timeline groups contiguous intensity bands formats units and places solar markers`() {
+    val slots =
+      listOf(
+        com.example.data.model.HourlyMetricSlot(5, 0, precipProbability = 60, windSpeed = 5, precipAmountMm = 0.6),
+        com.example.data.model.HourlyMetricSlot(6, 0, precipProbability = 70, windSpeed = 5, precipAmountMm = 0.7),
+        com.example.data.model.HourlyMetricSlot(7, 0, precipProbability = 90, windSpeed = 8, precipAmountMm = 3.0),
+        com.example.data.model.HourlyMetricSlot(8, 0, precipProbability = 85, windSpeed = 9, precipAmountMm = 2.8),
+        com.example.data.model.HourlyMetricSlot(9, 0, precipProbability = 5, windSpeed = 4, precipAmountMm = 0.0),
+        com.example.data.model.HourlyMetricSlot(10, 0, precipProbability = 0, windSpeed = 4, precipAmountMm = 0.0),
+      )
+    val segments = com.example.ui.components.buildPrecipTimelineSegments(slots)
+    assertEquals(3, segments.size)
+    assertEquals(com.example.ui.components.PrecipIntensityBucket.LIGHT, segments[0].bucket)
+    assertEquals(2, segments[0].spanHours)
+    assertEquals(1.3, segments[0].totalAmountMm, 0.001)
+    assertEquals(com.example.ui.components.PrecipIntensityBucket.MODERATE, segments[1].bucket)
+    assertEquals(5.8, segments[1].totalAmountMm, 0.001)
+    assertEquals(com.example.ui.components.PrecipIntensityBucket.DRY, segments[2].bucket)
+
+    assertEquals("0.05 in", com.example.ui.components.formatPrecipAmount(1.27, useInches = true))
+    assertEquals("0.2 in", com.example.ui.components.formatPrecipAmount(5.08, useInches = true))
+    assertEquals("1.3 mm", com.example.ui.components.formatPrecipAmount(1.3, useInches = false))
+
+    val markers =
+      com.example.ui.components.computeSolarTimelineMarkers(
+        slots = slots,
+        sunriseHour24 = 7,
+        sunriseMinute = 1,
+        sunsetHour24 = 16,
+        sunsetMinute = 53,
+        use24Hour = false,
+      )
+    assertEquals(1, markers.size)
+    assertTrue(markers[0].isSunrise)
+    assertEquals("7:01", markers[0].label)
+    assertTrue(markers[0].fraction > 0.30f && markers[0].fraction < 0.38f)
+
+    // High % probability with 0.0 mm rainfall stays DRY (no % chance bar clutter)
+    val dryWithChance =
+      listOf(
+        com.example.data.model.HourlyMetricSlot(5, 0, precipProbability = 65, windSpeed = 5, precipAmountMm = 0.0),
+        com.example.data.model.HourlyMetricSlot(6, 0, precipProbability = 40, windSpeed = 5, precipAmountMm = 0.02),
+      )
+    val drySegments = com.example.ui.components.buildPrecipTimelineSegments(dryWithChance)
+    assertEquals(1, drySegments.size)
+    assertEquals(com.example.ui.components.PrecipIntensityBucket.DRY, drySegments[0].bucket)
   }
 }

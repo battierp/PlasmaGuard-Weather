@@ -63,10 +63,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.data.model.HourlyMetricSlot
 import com.example.data.model.HourlySlot
+import com.example.data.model.PrecipitationUnit
 import com.example.data.model.WeatherSnapshot
 import com.example.data.model.aqiCategoryLabel
 import com.example.data.model.degreesToCompass
 import com.example.data.model.precipCategoryLabel
+import com.example.data.model.uvCategoryLabel
 import com.example.ui.screens.AutoShrinkSingleLineText
 import com.example.ui.screens.rememberUniformSingleLineFontSize
 import com.example.ui.theme.AuroraCyan
@@ -78,6 +80,7 @@ import com.example.ui.theme.SoftAmethyst
 import com.example.ui.theme.SpaceGroteskFontFamily
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.channels.Channel
@@ -87,25 +90,37 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class HourlyCubeFace(val title: String) {
   FORECAST_24H("24-HOUR FORECAST"),
-  PRECIPITATION_12H("12-HOUR PRECIPITATION"),
+  RAINFALL_12H("12-HOUR RAINFALL"),
+  RAIN_CHANCE_12H("12-HOUR RAIN CHANCE"),
   WIND_12H("12-HOUR WIND SPEED"),
+  FEELS_LIKE_12H("12-HOUR FEELS LIKE"),
+  HUMIDITY_DEW_12H("12-HOUR HUMIDITY & DEW"),
+  UV_INDEX_12H("12-HOUR UV INDEX"),
   AIR_QUALITY_12H("12-HOUR AIR QUALITY"),
 }
 
 fun resolveEnabledBottomBarFaces(
   showTemp24h: Boolean,
-  showPrecipitation: Boolean,
+  showRainfall: Boolean,
+  showRainChance: Boolean,
   showWind: Boolean,
-  showAirQuality: Boolean,
+  showFeelsLike: Boolean = false,
+  showHumidityDew: Boolean = false,
+  showUvIndex: Boolean = false,
+  showAirQuality: Boolean = false,
 ): List<HourlyCubeFace> =
   buildList {
     if (showTemp24h) add(HourlyCubeFace.FORECAST_24H)
-    if (showPrecipitation) add(HourlyCubeFace.PRECIPITATION_12H)
+    if (showRainfall) add(HourlyCubeFace.RAINFALL_12H)
+    if (showRainChance) add(HourlyCubeFace.RAIN_CHANCE_12H)
     if (showWind) add(HourlyCubeFace.WIND_12H)
+    if (showFeelsLike) add(HourlyCubeFace.FEELS_LIKE_12H)
+    if (showHumidityDew) add(HourlyCubeFace.HUMIDITY_DEW_12H)
+    if (showUvIndex) add(HourlyCubeFace.UV_INDEX_12H)
     if (showAirQuality) add(HourlyCubeFace.AIR_QUALITY_12H)
   }
 
-// 4 faces * (14,050ms hold + 950ms 3D roll) = 60,000ms (1 minute) full cycle
+// 4 default faces * (14,050ms hold + 950ms 3D roll) = 60,000ms (1 minute) full cycle
 internal const val FACE_HOLD_DURATION_MS = 14_050L
 internal const val CUBE_ROLL_DURATION_MS = 950
 internal const val MANUAL_CUBE_ROLL_DURATION_MS = 380
@@ -145,6 +160,7 @@ fun RotatingHourlyCubePanel(
   isShortHeight: Boolean,
   expandHeight: Boolean,
   enabledFaces: List<HourlyCubeFace> = HourlyCubeFace.entries,
+  precipitationUnit: PrecipitationUnit = PrecipitationUnit.INCHES,
   manualStepEvents: SharedFlow<Int>? = null,
   modifier: Modifier = Modifier,
 ) {
@@ -248,6 +264,7 @@ fun RotatingHourlyCubePanel(
             isCompact = isCompact,
             isShortHeight = isShortHeight,
             expandHeight = expandHeight,
+            precipitationUnit = precipitationUnit,
           modifier =
             Modifier.fillMaxWidth()
               .then(if (expandHeight) Modifier.fillMaxHeight() else Modifier)
@@ -396,9 +413,23 @@ private fun VerticalCubeIndicatorRail(
 ) {
   val activeWidth = 5.dp
   val inactiveWidth = 3.dp
-  val slotHeight = if (compact) 14.dp else 18.dp
-  val inactiveTickHeight = if (compact) 5.dp else 6.dp
-  val gap = if (compact) 6.dp else 8.dp
+  val slotHeight =
+    when {
+      count >= 7 -> if (compact) 9.dp else 10.dp
+      count >= 5 -> if (compact) 10.dp else 12.dp
+      else -> if (compact) 14.dp else 18.dp
+    }
+  val inactiveTickHeight =
+    when {
+      count >= 5 -> 4.dp
+      else -> if (compact) 5.dp else 6.dp
+    }
+  val gap =
+    when {
+      count >= 7 -> if (compact) 3.5.dp else 4.dp
+      count >= 5 -> if (compact) 4.dp else 5.dp
+      else -> if (compact) 6.dp else 8.dp
+    }
   val totalHeight = slotHeight * count + gap * (count - 1)
   val inactiveColor = plasma.secondaryTextColor.copy(alpha = 0.26f)
   val activeColor = plasma.primaryAccent
@@ -465,6 +496,7 @@ private fun CubeFacePanelContent(
   isCompact: Boolean,
   isShortHeight: Boolean,
   expandHeight: Boolean,
+  precipitationUnit: PrecipitationUnit = PrecipitationUnit.INCHES,
   modifier: Modifier = Modifier,
 ) {
   val forecastSlots = remember(snapshot.hourlySlots) { snapshot.hourlySlots.take(12) }
@@ -487,14 +519,42 @@ private fun CubeFacePanelContent(
       }
     }
 
+  if (face == HourlyCubeFace.RAINFALL_12H) {
+    PrecipitationTimelinePanel(
+      slots = metricSlots,
+      snapshot = snapshot,
+      precipitationUnit = precipitationUnit,
+      use24Hour = use24Hour,
+      plasma = plasma,
+      isCompact = isCompact,
+      isShortHeight = isShortHeight,
+      expandHeight = expandHeight,
+      modifier = modifier,
+    )
+    return
+  }
+
   val slotCount = if (face == HourlyCubeFace.FORECAST_24H) forecastSlots.size else metricSlots.size
   val useTwoRows = isCompact && slotCount > 6
   val cardCompact = isCompact || isShortHeight
   val cardSpacing = if (useTwoRows) 4.dp else 3.dp
   val cardHorizontalPadding = 1.dp
 
+  val feelsLikeDeltas =
+    remember(metricSlots, forecastSlots, snapshot.currentTemp) {
+      metricSlots.map { slot ->
+        val feels = slot.feelsLikeTemp ?: return@map 0
+        val nearestForecastTemp =
+          forecastSlots.minByOrNull { fSlot ->
+            val rawDiff = abs(fSlot.hour24 - slot.hour24)
+            minOf(rawDiff, 24 - rawDiff)
+          }?.temperature ?: snapshot.currentTemp
+        feels - nearestForecastTemp
+      }
+    }
+
   val formattedCards =
-    remember(face, forecastSlots, metricSlots, use24Hour, snapshot.windUnitLabel) {
+    remember(face, forecastSlots, metricSlots, feelsLikeDeltas, use24Hour, snapshot.windUnitLabel) {
       when (face) {
         HourlyCubeFace.FORECAST_24H ->
           forecastSlots.map { slot ->
@@ -511,7 +571,9 @@ private fun CubeFacePanelContent(
             )
           }
 
-        HourlyCubeFace.PRECIPITATION_12H ->
+        HourlyCubeFace.RAINFALL_12H -> emptyList()
+
+        HourlyCubeFace.RAIN_CHANCE_12H ->
           metricSlots.map { slot ->
             val timeLabel = formatHourlyTimeLabel(slot.hour24, slot.minute, use24Hour)
             CubeCardStrings(
@@ -532,6 +594,55 @@ private fun CubeFacePanelContent(
               subLabel = "${snapshot.windUnitLabel} ${degreesToCompass(slot.windDirectionDeg)}",
               highlightTime = false,
               highlightSub = slot.windSpeed >= 20,
+            )
+          }
+
+        HourlyCubeFace.FEELS_LIKE_12H ->
+          metricSlots.mapIndexed { idx, slot ->
+            val timeLabel = formatHourlyTimeLabel(slot.hour24, slot.minute, use24Hour)
+            val delta = feelsLikeDeltas.getOrElse(idx) { 0 }
+            val sub =
+              when {
+                slot.feelsLikeTemp == null -> "--"
+                delta >= 5 -> "Warm"
+                delta <= -5 -> "Chill"
+                else -> "Feels"
+              }
+            CubeCardStrings(
+              timeLabel = timeLabel,
+              valueLabel = slot.feelsLikeTemp?.let { "$it°" } ?: "--",
+              subLabel = sub,
+              highlightTime = false,
+              highlightSub = slot.feelsLikeTemp != null && abs(delta) >= 5,
+            )
+          }
+
+        HourlyCubeFace.HUMIDITY_DEW_12H ->
+          metricSlots.map { slot ->
+            val timeLabel = formatHourlyTimeLabel(slot.hour24, slot.minute, use24Hour)
+            CubeCardStrings(
+              timeLabel = timeLabel,
+              valueLabel = slot.humidityPercent?.let { "$it%" } ?: "--",
+              subLabel = "Dew ${slot.dewPointTemp?.let { "$it°" } ?: "--"}",
+              highlightTime = false,
+              highlightSub = (slot.humidityPercent ?: 0) >= 70,
+            )
+          }
+
+        HourlyCubeFace.UV_INDEX_12H ->
+          metricSlots.map { slot ->
+            val timeLabel = formatHourlyTimeLabel(slot.hour24, slot.minute, use24Hour)
+            val formattedUv =
+              slot.uvIndex?.let { uv ->
+                if (uv % 1.0 == 0.0) uv.toInt().toString()
+                else String.format(Locale.US, "%.1f", uv)
+              } ?: "--"
+            CubeCardStrings(
+              timeLabel = timeLabel,
+              valueLabel = formattedUv,
+              subLabel = uvCategoryLabel(slot.uvIndex),
+              highlightTime = false,
+              highlightSub = (slot.uvIndex ?: 0.0) >= 6.0,
             )
           }
 
@@ -769,6 +880,7 @@ private fun CubeFacePanelContent(
                   strings = formattedCards[idx],
                   forecastSlot = forecastSlots.getOrNull(idx),
                   metricSlot = metricSlots.getOrNull(idx),
+                  feelsLikeDelta = feelsLikeDeltas.getOrElse(idx) { 0 },
                   windUnitLabel = snapshot.windUnitLabel,
                   plasma = plasma,
                   timeStyle = uniformTimeStyle,
@@ -791,6 +903,7 @@ private fun CubeFacePanelContent(
                   strings = formattedCards[idx],
                   forecastSlot = forecastSlots.getOrNull(idx),
                   metricSlot = metricSlots.getOrNull(idx),
+                  feelsLikeDelta = feelsLikeDeltas.getOrElse(idx) { 0 },
                   windUnitLabel = snapshot.windUnitLabel,
                   plasma = plasma,
                   timeStyle = uniformTimeStyle,
@@ -817,6 +930,7 @@ private fun CubeFacePanelContent(
                 strings = formattedCards[idx],
                 forecastSlot = forecastSlots.getOrNull(idx),
                 metricSlot = metricSlots.getOrNull(idx),
+                feelsLikeDelta = feelsLikeDeltas.getOrElse(idx) { 0 },
                 windUnitLabel = snapshot.windUnitLabel,
                 plasma = plasma,
                 timeStyle = uniformTimeStyle,
@@ -851,6 +965,7 @@ private fun CubeSlotCard(
   strings: CubeCardStrings,
   forecastSlot: HourlySlot?,
   metricSlot: HourlyMetricSlot?,
+  feelsLikeDelta: Int,
   windUnitLabel: String,
   plasma: PlasmaShieldState,
   timeStyle: TextStyle,
@@ -897,7 +1012,9 @@ private fun CubeSlotCard(
             }
           }
 
-          HourlyCubeFace.PRECIPITATION_12H -> {
+          HourlyCubeFace.RAINFALL_12H -> Unit
+
+          HourlyCubeFace.RAIN_CHANCE_12H -> {
             PrecipitationGlyph(
               precipProbability = metricSlot?.precipProbability ?: 0,
               plasmaAccent = plasma.primaryAccent,
@@ -910,6 +1027,31 @@ private fun CubeSlotCard(
               windSpeed = metricSlot?.windSpeed ?: 0,
               windDirectionDeg = metricSlot?.windDirectionDeg ?: 0,
               windUnitLabel = windUnitLabel,
+              plasmaAccent = plasma.primaryAccent,
+              size = glyphSize,
+            )
+          }
+
+          HourlyCubeFace.FEELS_LIKE_12H -> {
+            FeelsLikeThermometerGlyph(
+              feelsLikeTemp = metricSlot?.feelsLikeTemp,
+              deltaFromActual = feelsLikeDelta,
+              plasmaAccent = plasma.primaryAccent,
+              size = glyphSize,
+            )
+          }
+
+          HourlyCubeFace.HUMIDITY_DEW_12H -> {
+            HumidityDropletGlyph(
+              humidityPercent = metricSlot?.humidityPercent,
+              plasmaAccent = plasma.primaryAccent,
+              size = glyphSize,
+            )
+          }
+
+          HourlyCubeFace.UV_INDEX_12H -> {
+            UvIndexGaugeGlyph(
+              uvIndex = metricSlot?.uvIndex,
               plasmaAccent = plasma.primaryAccent,
               size = glyphSize,
             )
@@ -938,12 +1080,13 @@ private fun CubeSlotCard(
         text = strings.subLabel,
         style = subStyle,
         color =
-          if (face == HourlyCubeFace.AIR_QUALITY_12H) {
-            aqiAccentColor(metricSlot?.usAqi, plasma.secondaryTextColor)
-          } else if (strings.highlightSub) {
-            plasma.primaryAccent
-          } else {
-            plasma.secondaryTextColor
+          when {
+            face == HourlyCubeFace.AIR_QUALITY_12H ->
+              aqiAccentColor(metricSlot?.usAqi, plasma.secondaryTextColor)
+            face == HourlyCubeFace.UV_INDEX_12H ->
+              uvAccentColor(metricSlot?.uvIndex, plasma.secondaryTextColor)
+            strings.highlightSub -> plasma.primaryAccent
+            else -> plasma.secondaryTextColor
           },
         maxLines = 1,
         softWrap = false,

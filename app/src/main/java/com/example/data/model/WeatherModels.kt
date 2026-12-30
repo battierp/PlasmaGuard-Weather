@@ -46,6 +46,14 @@ enum class WindSpeedUnit(
   KPH("kph", "kmh", "kph"),
 }
 
+enum class PrecipitationUnit(
+  val label: String,
+  val symbol: String,
+) {
+  INCHES("in", "in"),
+  MILLIMETERS("mm", "mm"),
+}
+
 enum class DriftIntensity(
   val label: String,
   val maxOffsetDp: Float,
@@ -92,6 +100,7 @@ data class SavedLocation(
   val country: String? = null,
   val latitude: Double,
   val longitude: Double,
+  val addressLine: String? = null,
 ) {
   val shortLabel: String
     get() = name.substringBefore(",").trim()
@@ -101,9 +110,22 @@ data class SavedLocation(
       .distinct()
       .joinToString(", ")
 
-  fun matches(lat: Double, lon: Double): Boolean =
-    abs(latitude - lat) < 0.01 && abs(longitude - lon) < 0.01
+  val hasStreetAddress: Boolean
+    get() = !addressLine.isNullOrBlank()
+
+  fun matches(lat: Double, lon: Double): Boolean {
+    val tolerance = if (hasStreetAddress) 0.0005 else 0.01
+    return abs(latitude - lat) < tolerance && abs(longitude - lon) < tolerance
+  }
 }
+
+@JsonClass(generateAdapter = true)
+data class CachedNwsStation(
+  val latKey: Long,
+  val lonKey: Long,
+  val stationId: String,
+  val distanceKm: Double,
+)
 
 @JsonClass(generateAdapter = true)
 data class WeatherAlert(
@@ -132,6 +154,12 @@ data class HourlyMetricSlot(
   val windGusts: Int = 0,
   val windDirectionDeg: Int = 0,
   val usAqi: Int? = null,
+  val precipAmountMm: Double = 0.0,
+  val isSnow: Boolean = false,
+  val feelsLikeTemp: Int? = null,
+  val humidityPercent: Int? = null,
+  val dewPointTemp: Int? = null,
+  val uvIndex: Double? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -168,6 +196,8 @@ data class WeatherSnapshot(
   val sunsetMinute: Int? = null,
   val fetchedAtEpochMs: Long,
   val isCached: Boolean = false,
+  val liveObsSourceLabel: String? = null,
+  val liveObsEpochMs: Long? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -179,12 +209,17 @@ data class PersistedCityWeatherEntry(
   val snapshot: WeatherSnapshot,
   val lastCoreFetchEpochMs: Long,
   val last7DayFetchEpochMs: Long? = null,
+  val lastNowFetchEpochMs: Long? = null,
   val includedTemp24h: Boolean,
   val includedPrecip12h: Boolean,
   val includedWind12h: Boolean,
   val includedAirQuality: Boolean,
   val includedSevereAlerts: Boolean,
   val has7DayData: Boolean,
+  val includedPrecipAmount: Boolean = false,
+  val includedFeelsLike12h: Boolean = false,
+  val includedHumidityDew12h: Boolean = false,
+  val includedUvIndex12h: Boolean = false,
 )
 
 data class CitySearchResult(
@@ -193,12 +228,19 @@ data class CitySearchResult(
   val country: String?,
   val latitude: Double,
   val longitude: Double,
+  val addressLine: String? = null,
+  val isAddressMatch: Boolean = false,
 ) {
   val displayName: String
     get() = listOfNotNull(name, admin1?.takeIf { it.isNotBlank() }, country?.takeIf { it.isNotBlank() })
       .distinct()
       .joinToString(", ")
 }
+
+data class CitySearchResponse(
+  val results: List<CitySearchResult>,
+  val usedCityFallback: Boolean = false,
+)
 
 fun degreesToCompass(degrees: Int): String {
   val normalized = ((degrees % 360) + 360) % 360
@@ -224,6 +266,16 @@ fun aqiCategoryLabel(usAqi: Int?): String =
     usAqi <= 200 -> "Poor"
     usAqi <= 300 -> "VPoor"
     else -> "Haz"
+  }
+
+fun uvCategoryLabel(uvIndex: Double?): String =
+  when {
+    uvIndex == null -> "N/A"
+    uvIndex < 3.0 -> "Low"
+    uvIndex < 6.0 -> "Mod"
+    uvIndex < 8.0 -> "High"
+    uvIndex < 11.0 -> "VHigh"
+    else -> "Ext"
   }
 
 fun formatSunTimeLabel(hour24: Int?, minute: Int?, use24Hour: Boolean): String {
