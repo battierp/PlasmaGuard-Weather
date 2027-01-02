@@ -73,7 +73,16 @@ import com.example.data.model.TextColorOption
 import com.example.data.model.normalizeVersionTag
 import com.example.data.update.AppUpdateManager
 import com.example.dream.ADB_AMBIENT_MODE_COMMAND
+import com.example.dream.ADB_GRANT_SECURE_SETTINGS_COMMAND
+import com.example.dream.ADB_GRANT_WRITE_SETTINGS_COMMAND
 import com.example.dream.ADB_SCREENSAVER_COMMAND
+import com.example.dream.AMBIENT_MODE_COMPONENT_NAME
+import com.example.dream.SCREENSAVER_COMPONENT_NAME
+import com.example.dream.SCREENSAVER_TIMEOUT_PRESETS
+import com.example.dream.applySystemScreensaverComponent
+import com.example.dream.applySystemScreensaverTimeoutMs
+import com.example.dream.buildScreensaverTimeoutAdbCommand
+import com.example.dream.formatScreensaverTimeoutLabel
 import com.example.dream.openSystemScreensaverSettings
 import com.example.ui.AppUpdateUiState
 import com.example.ui.theme.AuroraCyan
@@ -185,15 +194,24 @@ internal fun WeatherDataSectionCard(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SystemScreensaverSectionCard(
   accentColor: Color,
   isScreensaverSet: Boolean,
+  hasSecureSettingsPermission: Boolean = false,
+  hasWriteSettingsPermission: Boolean = false,
+  currentTimeoutMs: Long? = null,
+  onRefreshSystemState: () -> Unit = {},
 ) {
   val context = LocalContext.current
   var launchError by remember { mutableStateOf<String?>(null) }
+  var actionMessage by remember { mutableStateOf<String?>(null) }
+  var actionError by remember { mutableStateOf<String?>(null) }
   var buttonFocused by remember { mutableStateOf(false) }
+  var applyBtnFocused by remember { mutableStateOf(false) }
   val buttonFocusRequester = remember { FocusRequester() }
+  val applyBtnFocusRequester = remember { FocusRequester() }
   val buttonScale by
     animateFloatAsState(
       targetValue = if (buttonFocused) 1.025f else 1f,
@@ -277,35 +295,232 @@ internal fun SystemScreensaverSectionCard(
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(
+        text = "For newer Android TVs that don't allow manual setting of screensaver",
+        style = MaterialTheme.typography.labelMedium,
+        color = SoftFrostText.copy(alpha = 0.92f),
+        fontWeight = FontWeight.Medium,
+      )
+
+      Text(
+        text = "Current screensaver timer: ${formatScreensaverTimeoutLabel(currentTimeoutMs)}",
+        style = MaterialTheme.typography.labelSmall,
+        color = accentColor.copy(alpha = 0.90f),
+        modifier = Modifier.testTag("current_screensaver_timer_text"),
+      )
+
+      if (hasSecureSettingsPermission) {
+        OutlinedButton(
+          onClick = {
+            actionError = null
+            actionMessage = null
+            val targetComponent =
+              if (isScreensaverSet) AMBIENT_MODE_COMPONENT_NAME else SCREENSAVER_COMPONENT_NAME
+            applySystemScreensaverComponent(context, targetComponent)
+              .onSuccess {
+                actionMessage =
+                  if (isScreensaverSet) "Restored Google TV Ambient Mode."
+                  else "PlasmaGuard Weather set as system screensaver."
+                onRefreshSystemState()
+              }
+              .onFailure { err ->
+                actionError = err.localizedMessage ?: "Unable to update system screensaver."
+              }
+          },
+          modifier =
+            Modifier.fillMaxWidth()
+              .height(48.dp)
+              .columnFocusable(
+                key = "apply_system_screensaver_button",
+                focusRequester = applyBtnFocusRequester,
+              )
+              .onFocusChanged { applyBtnFocused = it.isFocused || it.hasFocus }
+              .testTag("apply_system_screensaver_button"),
+          shape = RoundedCornerShape(12.dp),
+          border =
+            BorderStroke(
+              width = if (applyBtnFocused) 2.5.dp else 1.dp,
+              color =
+                if (applyBtnFocused) BrightGold
+                else if (isScreensaverSet) SettingsControlBorder
+                else accentColor.copy(alpha = 0.65f),
+            ),
+          colors =
+            ButtonDefaults.outlinedButtonColors(
+              containerColor =
+                if (applyBtnFocused) lerp(ElevatedSurface, BrightGold, 0.16f)
+                else if (isScreensaverSet) ElevatedSurface.copy(alpha = 0.56f)
+                else accentColor.copy(alpha = 0.16f),
+            ),
+        ) {
+          Text(
+            text = if (isScreensaverSet) "Restore Ambient Mode" else "Set as Screensaver",
+            color = SoftFrostText,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+
+      if (hasWriteSettingsPermission) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(
+            text = "Screensaver Timer",
+            style = MaterialTheme.typography.labelSmall,
+            color = SettingsHelperColor,
+          )
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            SCREENSAVER_TIMEOUT_PRESETS.forEach { preset ->
+              val selected = currentTimeoutMs == preset.timeoutMs
+              var chipFocused by remember { mutableStateOf(false) }
+              val chipFocusRequester = remember(preset.timeoutMs) { FocusRequester() }
+              Surface(
+                onClick = {
+                  actionError = null
+                  actionMessage = null
+                  applySystemScreensaverTimeoutMs(context, preset.timeoutMs)
+                    .onSuccess {
+                      actionMessage = "Screensaver timer set to ${preset.displayLabel}."
+                      onRefreshSystemState()
+                    }
+                    .onFailure { err ->
+                      actionError = err.localizedMessage ?: "Unable to update screensaver timer."
+                    }
+                },
+                shape = RoundedCornerShape(10.dp),
+                color =
+                  when {
+                    chipFocused -> lerp(ElevatedSurface, BrightGold, 0.18f)
+                    selected -> accentColor.copy(alpha = 0.22f)
+                    else -> ElevatedSurface.copy(alpha = 0.52f)
+                  },
+                border =
+                  BorderStroke(
+                    width = if (chipFocused) 2.5.dp else 1.dp,
+                    color =
+                      when {
+                        chipFocused -> BrightGold
+                        selected -> accentColor
+                        else -> SettingsControlBorder
+                      },
+                  ),
+                modifier =
+                  Modifier.height(48.dp)
+                    .columnFocusable(
+                      key = "screensaver_timeout_chip_${preset.timeoutMs}",
+                      focusRequester = chipFocusRequester,
+                    )
+                    .onFocusChanged { chipFocused = it.isFocused || it.hasFocus }
+                    .testTag("screensaver_timeout_chip_${preset.timeoutMs}"),
+              ) {
+                Box(
+                  modifier = Modifier.padding(horizontal = 12.dp),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = preset.shortLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected || chipFocused) SoftFrostText else MutedSlateText,
+                    maxLines = 1,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (actionMessage != null) {
+        Text(
+          text = actionMessage!!,
+          style = MaterialTheme.typography.bodySmall,
+          color = SeafoamTeal,
+          modifier = Modifier.testTag("system_screensaver_action_message"),
+        )
+      }
+      if (actionError != null) {
+        Text(
+          text = actionError!!,
+          style = MaterialTheme.typography.bodySmall,
+          color = BrightCoral,
+          modifier = Modifier.testTag("system_screensaver_action_error"),
+        )
+      }
+
+      if (!hasSecureSettingsPermission || !hasWriteSettingsPermission) {
+        Text(
+          text =
+            "Enable Developer options → USB / Network debugging, then run once over ADB to unlock in-app controls:",
+          style = MaterialTheme.typography.labelSmall,
+          color = SettingsHelperColor,
+        )
+        if (!hasSecureSettingsPermission) {
+          AdbCommandBox(
+            command = ADB_GRANT_SECURE_SETTINGS_COMMAND,
+            accentColor = accentColor,
+            testTag = "adb_grant_secure_settings_text",
+          )
+        }
+        if (!hasWriteSettingsPermission) {
+          AdbCommandBox(
+            command = ADB_GRANT_WRITE_SETTINGS_COMMAND,
+            accentColor = accentColor,
+            testTag = "adb_grant_write_settings_text",
+          )
+        }
+      }
+
+      Text(
         text =
-          if (isScreensaverSet) {
-            "PlasmaGuard Weather is set as your active system screensaver. To switch back to Google TV Ambient Mode over ADB (all one line):"
-          } else {
-            "On Google TV (Android 12+), third-party screensavers may be hidden from the system picker. Set PlasmaGuard Weather as default over ADB (all one line):"
+          when {
+            isScreensaverSet -> "Or switch back to Google TV Ambient Mode over ADB (all one line):"
+            hasSecureSettingsPermission -> "Or set directly over ADB (all one line):"
+            else -> "Or set directly over ADB without granting permissions (plus optional 5 min timer):"
           },
         style = MaterialTheme.typography.labelSmall,
         color = SettingsHelperColor,
       )
-      Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = ObsidianBlack.copy(alpha = 0.58f),
-        border = BorderStroke(1.dp, SettingsControlBorder),
-      ) {
-        Text(
-          text = if (isScreensaverSet) ADB_AMBIENT_MODE_COMMAND else ADB_SCREENSAVER_COMMAND,
-          style =
-            MaterialTheme.typography.labelSmall.copy(
-              fontFamily = FontFamily.Monospace,
-              lineHeight = 16.sp,
-            ),
-          color = accentColor.copy(alpha = 0.92f),
-          modifier =
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-              .testTag("adb_screensaver_command_text"),
+      AdbCommandBox(
+        command = if (isScreensaverSet) ADB_AMBIENT_MODE_COMMAND else ADB_SCREENSAVER_COMMAND,
+        accentColor = accentColor,
+        testTag = "adb_screensaver_command_text",
+      )
+      if (!hasWriteSettingsPermission) {
+        AdbCommandBox(
+          command = buildScreensaverTimeoutAdbCommand(300_000L),
+          accentColor = accentColor.copy(alpha = 0.78f),
+          testTag = "adb_screensaver_timeout_command_text",
         )
       }
     }
+  }
+}
+
+@Composable
+private fun AdbCommandBox(
+  command: String,
+  accentColor: Color,
+  testTag: String,
+) {
+  Surface(
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(10.dp),
+    color = ObsidianBlack.copy(alpha = 0.58f),
+    border = BorderStroke(1.dp, SettingsControlBorder),
+  ) {
+    Text(
+      text = command,
+      style =
+        MaterialTheme.typography.labelSmall.copy(
+          fontFamily = FontFamily.Monospace,
+          lineHeight = 16.sp,
+        ),
+      color = accentColor.copy(alpha = 0.92f),
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).testTag(testTag),
+    )
   }
 }
 

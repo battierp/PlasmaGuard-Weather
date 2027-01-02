@@ -1282,5 +1282,35 @@ class ExampleUnitTest {
     val drySegments = com.example.ui.components.buildPrecipTimelineSegments(dryWithChance)
     assertEquals(1, drySegments.size)
     assertEquals(com.example.ui.components.PrecipIntensityBucket.DRY, drySegments[0].bucket)
+    assertEquals(0f, com.example.ui.components.segmentHeightFraction(com.example.ui.components.PrecipIntensityBucket.DRY), 0.001f)
+    assertEquals(0.34f, com.example.ui.components.segmentHeightFraction(com.example.ui.components.PrecipIntensityBucket.LIGHT), 0.001f)
+    assertEquals(0.67f, com.example.ui.components.segmentHeightFraction(com.example.ui.components.PrecipIntensityBucket.MODERATE), 0.001f)
+    assertEquals(1f, com.example.ui.components.segmentHeightFraction(com.example.ui.components.PrecipIntensityBucket.HEAVY), 0.001f)
+  }
+
+  @Test
+  fun `screensaver timeout presets format cleanly and build valid adb commands`() {
+    assertEquals(
+      listOf("1m", "2m", "5m", "10m", "15m", "30m", "1 hr"),
+      com.example.dream.SCREENSAVER_TIMEOUT_PRESETS.map { it.shortLabel },
+    )
+    assertEquals("5 min", com.example.dream.formatScreensaverTimeoutLabel(300_000L))
+    assertEquals("1 hr", com.example.dream.formatScreensaverTimeoutLabel(3_600_000L))
+    assertEquals("7 min", com.example.dream.formatScreensaverTimeoutLabel(420_000L))
+    assertEquals("30 sec", com.example.dream.formatScreensaverTimeoutLabel(30_000L))
+    assertEquals("Unknown", com.example.dream.formatScreensaverTimeoutLabel(null))
+    assertEquals("Unknown", com.example.dream.formatScreensaverTimeoutLabel(0L))
+    assertEquals(
+      "adb shell settings put system screen_off_timeout 300000",
+      com.example.dream.buildScreensaverTimeoutAdbCommand(300_000L),
+    )
+    assertEquals(
+      "adb shell pm grant com.aistudio.plasmasky.tvxmpq android.permission.WRITE_SECURE_SETTINGS",
+      com.example.dream.ADB_GRANT_SECURE_SETTINGS_COMMAND,
+    )
+    assertEquals(
+      "adb shell appops set com.aistudio.plasmasky.tvxmpq WRITE_SETTINGS allow",
+      com.example.dream.ADB_GRANT_WRITE_SETTINGS_COMMAND,
+    )
   }
 }

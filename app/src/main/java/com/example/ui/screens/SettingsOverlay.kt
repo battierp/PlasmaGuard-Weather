@@ -86,7 +86,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.R
+import com.example.dream.hasWriteSecureSettingsPermission
+import com.example.dream.hasWriteSettingsPermission
 import com.example.dream.isSystemScreensaverSet
+import com.example.dream.readSystemScreensaverTimeoutMs
 import com.example.data.local.MAX_SAVED_LOCATIONS
 import com.example.data.local.UserSettings
 import com.example.data.model.AlertTickerSpeed
@@ -159,10 +162,25 @@ fun SettingsOverlay(
   var detectedScreensaverSet by remember(context) {
     mutableStateOf(isSystemScreensaverSet(context))
   }
+  var hasSecureSettingsPerm by remember(context) {
+    mutableStateOf(hasWriteSecureSettingsPermission(context))
+  }
+  var hasWriteSettingsPerm by remember(context) {
+    mutableStateOf(hasWriteSettingsPermission(context))
+  }
+  var systemScreensaverTimeoutMs by remember(context) {
+    mutableStateOf(readSystemScreensaverTimeoutMs(context))
+  }
+  val refreshSystemScreensaverState: () -> Unit = {
+    detectedScreensaverSet = isSystemScreensaverSet(context)
+    hasSecureSettingsPerm = hasWriteSecureSettingsPermission(context)
+    hasWriteSettingsPerm = hasWriteSettingsPermission(context)
+    systemScreensaverTimeoutMs = readSystemScreensaverTimeoutMs(context)
+  }
   DisposableEffect(lifecycleOwner, context) {
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
-        detectedScreensaverSet = isSystemScreensaverSet(context)
+        refreshSystemScreensaverState()
       }
     }
     lifecycleOwner.lifecycle.addObserver(observer)
@@ -419,6 +437,10 @@ fun SettingsOverlay(
           SystemScreensaverSectionCard(
             accentColor = accentColor,
             isScreensaverSet = screensaverSet,
+            hasSecureSettingsPermission = hasSecureSettingsPerm,
+            hasWriteSettingsPermission = hasWriteSettingsPerm,
+            currentTimeoutMs = systemScreensaverTimeoutMs,
+            onRefreshSystemState = refreshSystemScreensaverState,
           )
         }
 

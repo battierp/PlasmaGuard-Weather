@@ -213,6 +213,14 @@ fun computeSolarTimelineMarkers(
   return markers.sortedBy { it.fraction }
 }
 
+fun segmentHeightFraction(bucket: PrecipIntensityBucket): Float =
+  when (bucket) {
+    PrecipIntensityBucket.DRY -> 0f
+    PrecipIntensityBucket.LIGHT -> 0.34f
+    PrecipIntensityBucket.MODERATE -> 0.67f
+    PrecipIntensityBucket.HEAVY -> 1f
+  }
+
 private fun segmentFillColor(bucket: PrecipIntensityBucket, isSnow: Boolean): Color =
   if (isSnow) {
     when (bucket) {
@@ -224,9 +232,26 @@ private fun segmentFillColor(bucket: PrecipIntensityBucket, isSnow: Boolean): Co
   } else {
     when (bucket) {
       PrecipIntensityBucket.DRY -> Color(0xFF14181F).copy(alpha = 0.72f)
-      PrecipIntensityBucket.LIGHT -> Color(0xFF6DA6E8).copy(alpha = 0.48f)
+      PrecipIntensityBucket.LIGHT -> Color(0xFF6DA6E8).copy(alpha = 0.50f)
       PrecipIntensityBucket.MODERATE -> Color(0xFF3E7BD0).copy(alpha = 0.66f)
       PrecipIntensityBucket.HEAVY -> Color(0xFF288CE0).copy(alpha = 0.80f)
+    }
+  }
+
+private fun segmentCapColor(bucket: PrecipIntensityBucket, isSnow: Boolean): Color =
+  if (isSnow) {
+    when (bucket) {
+      PrecipIntensityBucket.DRY -> Color.Transparent
+      PrecipIntensityBucket.LIGHT -> Color(0xFFC6DFF7).copy(alpha = 0.85f)
+      PrecipIntensityBucket.MODERATE -> Color(0xFFD9ECFC).copy(alpha = 0.90f)
+      PrecipIntensityBucket.HEAVY -> Color(0xFFEFF6FF).copy(alpha = 0.92f)
+    }
+  } else {
+    when (bucket) {
+      PrecipIntensityBucket.DRY -> Color.Transparent
+      PrecipIntensityBucket.LIGHT -> Color(0xFF9AC6F7).copy(alpha = 0.86f)
+      PrecipIntensityBucket.MODERATE -> Color(0xFF7CB4FA).copy(alpha = 0.90f)
+      PrecipIntensityBucket.HEAVY -> Color(0xFF68C2FF).copy(alpha = 0.95f)
     }
   }
 
@@ -353,23 +378,57 @@ internal fun PrecipitationTimelinePanel(
             .background(Color(0xFF0E1218))
             .border(1.dp, Color.White.copy(alpha = 0.10f), barShape),
       ) {
+        if (!allDry) {
+          Canvas(modifier = Modifier.fillMaxSize()) {
+            val guideColor = Color.White.copy(alpha = 0.06f)
+            val strokePx = 1.dp.toPx()
+            listOf(
+              segmentHeightFraction(PrecipIntensityBucket.LIGHT),
+              segmentHeightFraction(PrecipIntensityBucket.MODERATE),
+            ).forEach { frac ->
+              val y = size.height * (1f - frac)
+              drawLine(
+                color = guideColor,
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = strokePx,
+              )
+            }
+          }
+        }
+
         Row(modifier = Modifier.fillMaxSize()) {
           segments.forEachIndexed { idx, segment ->
             val segWeight = segment.spanHours.toFloat()
             val segWidthDp = trackWidthDp * (segWeight / totalHours.toFloat())
             val showTwoLines = segWidthDp >= (if (isCompact) 58.dp else 68.dp)
             val showSingleLine = !showTwoLines && segWidthDp >= (if (isCompact) 36.dp else 40.dp)
+            val stepFraction = segmentHeightFraction(segment.bucket)
             val valueText =
               if (segment.bucket == PrecipIntensityBucket.DRY) ""
               else formatPrecipAmount(segment.totalAmountMm, useInches)
 
             Box(
-              modifier =
-                Modifier.weight(segWeight)
-                  .fillMaxHeight()
-                  .background(segmentFillColor(segment.bucket, segment.isSnow)),
-              contentAlignment = Alignment.Center,
+              modifier = Modifier.weight(segWeight).fillMaxHeight(),
             ) {
+              if (stepFraction > 0f) {
+                Box(
+                  modifier =
+                    Modifier.align(Alignment.BottomCenter)
+                      .fillMaxWidth()
+                      .fillMaxHeight(stepFraction)
+                      .background(segmentFillColor(segment.bucket, segment.isSnow)),
+                ) {
+                  Box(
+                    modifier =
+                      Modifier.align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(1.5.dp)
+                        .background(segmentCapColor(segment.bucket, segment.isSnow)),
+                  )
+                }
+              }
+
               if (idx > 0) {
                 Box(
                   modifier =
@@ -379,55 +438,72 @@ internal fun PrecipitationTimelinePanel(
                       .background(Color.Black.copy(alpha = 0.42f)),
                 )
               }
+
               if (segment.bucket != PrecipIntensityBucket.DRY && !allDry) {
-                when {
-                  showTwoLines -> {
-                    Column(
-                      horizontalAlignment = Alignment.CenterHorizontally,
-                      modifier = Modifier.padding(horizontal = 3.dp),
-                    ) {
-                      Text(
-                        text = segment.titleLabel(),
-                        style =
-                          MaterialTheme.typography.labelMedium.copy(
-                            fontSize = titleFontSp,
-                            lineHeight = (titleFontSp.value + 2f).sp,
-                            fontWeight = FontWeight.Medium,
-                          ),
-                        color = SoftFrostText.copy(alpha = 0.94f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                      )
+                // Keep Light labels above the low 34% step on dark background; center Moderate/Heavy inside the step.
+                val labelContainerModifier =
+                  if (segment.bucket == PrecipIntensityBucket.LIGHT) {
+                    Modifier.align(Alignment.TopCenter)
+                      .fillMaxWidth()
+                      .fillMaxHeight(1f - stepFraction)
+                  } else {
+                    Modifier.align(Alignment.BottomCenter)
+                      .fillMaxWidth()
+                      .fillMaxHeight(stepFraction)
+                  }
+                Box(
+                  modifier = labelContainerModifier,
+                  contentAlignment = Alignment.Center,
+                ) {
+                  when {
+                    showTwoLines -> {
+                      Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 3.dp),
+                      ) {
+                        Text(
+                          text = segment.titleLabel(),
+                          style =
+                            MaterialTheme.typography.labelMedium.copy(
+                              fontSize = titleFontSp,
+                              lineHeight = (titleFontSp.value + 1.5f).sp,
+                              fontWeight = FontWeight.Medium,
+                            ),
+                          color = SoftFrostText.copy(alpha = 0.94f),
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                          textAlign = TextAlign.Center,
+                        )
+                        Text(
+                          text = valueText,
+                          style =
+                            MaterialTheme.typography.labelMedium.copy(
+                              fontFamily = SpaceGroteskFontFamily,
+                              fontSize = amountFontSp,
+                              lineHeight = (amountFontSp.value + 1.5f).sp,
+                              fontWeight = FontWeight.SemiBold,
+                            ),
+                          color = SoftFrostText,
+                          maxLines = 1,
+                          textAlign = TextAlign.Center,
+                        )
+                      }
+                    }
+                    showSingleLine -> {
                       Text(
                         text = valueText,
                         style =
-                          MaterialTheme.typography.labelMedium.copy(
+                          MaterialTheme.typography.labelSmall.copy(
                             fontFamily = SpaceGroteskFontFamily,
-                            fontSize = amountFontSp,
-                            lineHeight = (amountFontSp.value + 2f).sp,
+                            fontSize = (amountFontSp.value - 1f).sp,
                             fontWeight = FontWeight.SemiBold,
                           ),
-                        color = SoftFrostText,
+                        color = SoftFrostText.copy(alpha = 0.92f),
                         maxLines = 1,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 2.dp),
                       )
                     }
-                  }
-                  showSingleLine -> {
-                    Text(
-                      text = valueText,
-                      style =
-                        MaterialTheme.typography.labelSmall.copy(
-                          fontFamily = SpaceGroteskFontFamily,
-                          fontSize = (amountFontSp.value - 1f).sp,
-                          fontWeight = FontWeight.SemiBold,
-                        ),
-                      color = SoftFrostText.copy(alpha = 0.92f),
-                      maxLines = 1,
-                      textAlign = TextAlign.Center,
-                      modifier = Modifier.padding(horizontal = 2.dp),
-                    )
                   }
                 }
               }

@@ -18,11 +18,11 @@
   - Optional vertical 7-day outlook alongside the hero cluster showing daily icons, precipitation chances, and high/low temperatures.
 - **3D Rotating Bottom Forecast Bar**
   - Cycles through up to eight 3D cube faces roughly every 15 seconds (with a vertical indicator rail along the right edge):
-    1. **24-Hour Forecast** *(ON by default)* — Hourly temperatures and condition glyphs.
-    2. **12-Hour Rainfall** *(ON by default)* — Timeline ribbon showing expected rainfall/snowfall amounts in **in** or **mm**, with a combined 12-hour total and sunrise/sunset markers.
+    1. **24-Hour Forecast (°F/°C)** *(ON by default)* — Hourly temperatures and condition labels (without rain `%` clutter).
+    2. **12-Hour Rainfall (in/mm)** *(ON by default)* — Stepped-height timeline ribbon (**Light** / **Moderate** / **Heavy**) showing expected rainfall/snowfall amounts in **in** or **mm**, with a combined 12-hour total and sunrise/sunset markers.
     3. **12-Hour Rain Chance** *(ON by default)* — Hourly rain/snow probability percentages and intensity labels (`Dry`, `Slight`, `Chance`, `Likely`, `High`).
-    4. **12-Hour Wind Speed** *(ON by default)* — Wind speeds, gusts, and directional compass arrows.
-    5. **12-Hour Feels Like** *(OFF by default)* — Apparent temperatures highlighting noticeable wind chill or heat (`Chill`, `Feels`, `Warm`).
+    4. **12-Hour Wind Speed (mph/kph)** *(ON by default)* — Wind speeds with directional compass labels (`mph`/`kph` shown in the header).
+    5. **12-Hour Feels Like (°F/°C)** *(OFF by default)* — Apparent temperatures with signed difference vs. actual temp (`Warmer +7°`, `Colder -5°`, `Same +2°`, `Same`).
     6. **12-Hour Humidity & Dew** *(OFF by default)* — Relative humidity percentages paired with hourly dew point temperatures.
     7. **12-Hour UV Index** *(OFF by default)* — UV index values and exposure ratings (`Low`, `Mod`, `High`, `VHigh`, `Ext`).
     8. **12-Hour Air Quality** *(OFF by default)* — US AQI values and health category badges (`Good`, `Mod`, `Sens`, etc.).
@@ -59,7 +59,7 @@
 Open **Settings** to customize every part of the display:
 
 ### Locations (`1/5` – `5/5`)
-- **Search City or Zip:** Look up cities or postal codes and save up to 5 locations.
+- **Search City, Street Address, or Zip:** Live type-ahead autocomplete biased toward your active/IP-detected area (street matches show the street on top with city/state/ZIP beneath; cities stay single-line). Save up to 5 locations.
 - **Saved Location Pills:** Select an active location or remove saved cities (when more than one is saved).
 - **Auto-Rotate Cities:** Toggle **ON (2 min)** or **OFF** to cycle through saved locations automatically every 2 minutes.
 
@@ -111,7 +111,26 @@ Pick a **Display Text Color** theme for all screen typography and accents:
 4. Adjust **When to start** to your preferred idle timeout.
 
 ### Google TV / Chromecast (Android 12+) ADB Commands
-On newer Google TV devices where third-party screensavers are hidden from the system picker, connect with ADB and run these single-line commands *(if you are already inside adb shell, you need to delete adb shell from the beginning of the code you are pasting)*:
+On newer Google TV devices where third-party screensavers are hidden from the system picker, connect with ADB and use **either** the one-time in-app unlock commands below **or** the direct commands *(if you are already inside `adb shell`, drop `adb shell` from the front of the command)*.
+
+- **One-time unlock for in-app controls (Settings → System Screensaver):**
+  After running these once, you can toggle **Set as Screensaver / Restore Ambient Mode** and change the **Screensaver Timer** (`1m`–`1 hr`) straight from your TV remote:
+  ```bash
+  adb shell pm grant com.aistudio.plasmasky.tvxmpq android.permission.WRITE_SECURE_SETTINGS
+  ```
+  ```bash
+  adb shell appops set com.aistudio.plasmasky.tvxmpq WRITE_SETTINGS allow
+  ```
+
+  *(To undo/revoke those permissions later:)*
+  ```bash
+  adb shell pm revoke com.aistudio.plasmasky.tvxmpq android.permission.WRITE_SECURE_SETTINGS
+  ```
+  ```bash
+  adb shell appops set com.aistudio.plasmasky.tvxmpq WRITE_SETTINGS default
+  ```
+
+- **Or set directly without granting permissions:**
 
 - **Set PlasmaGuard Weather as the default screensaver:**
   ```bash
