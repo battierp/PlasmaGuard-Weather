@@ -113,7 +113,7 @@ Pick a **Display Text Color** theme for all screen typography and accents:
 ### Google TV / Chromecast (Android 12+) ADB Commands
 On newer Google TV devices where third-party screensavers are hidden from the system picker, connect with ADB and use **either** the one-time in-app unlock commands below **or** the direct commands *(if you are already inside `adb shell`, drop `adb shell` from the front of the command)*.
 
-- **One-time unlock for in-app controls (Settings → System Screensaver):**
+- **One-time unlock for in-app controls (PlasmaGuard Weather Settings → System Screensaver):**
   After running these once, you can toggle **Set as Screensaver / Restore Ambient Mode** and change the **Screensaver Timer** (`1m`–`1 hr`) straight from your TV remote:
   ```bash
   adb shell pm grant com.aistudio.plasmasky.tvxmpq android.permission.WRITE_SECURE_SETTINGS
